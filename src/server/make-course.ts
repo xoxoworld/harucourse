@@ -51,7 +51,8 @@ export async function makeCourse(request: CourseRequest, { ask, backup, ip, now,
       }
     }
     await new Promise((resolve) => setTimeout(resolve, retryMs))
-    return counted(ask)(prompt)
+    // 첫 모델은 하루 한도가 작아 이미 다 썼을 수 있다.
+    return counted(backup ?? ask)(prompt)
   }
   try {
     return { source: 'ai', notice: null, ...(await planCourse(request, candidates, countedAsk)) }

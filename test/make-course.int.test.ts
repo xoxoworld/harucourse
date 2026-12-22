@@ -22,7 +22,7 @@ afterEach(() => vi.unstubAllEnvs())
 afterAll(() => db.$disconnect())
 
 const now = new Date('2027-01-03T18:00:00Z')
-const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food', 'cafe'], note: '' }
+const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 900, tastes: ['food', 'cafe'], note: '' }
 const good: AskAi = async () => [{ number: 1, stayMinutes: 60, reason: '좋아요' }, { number: 2, stayMinutes: 60, reason: '좋아요' }]
 const make = (ask: AskAi | null, options: { ip?: string; dailyLimit?: number } = {}) =>
   makeCourse(request, { ask, ip: options.ip ?? '1.2.3.4', now, salt: 'salt', dailyLimit: options.dailyLimit ?? 50 })
@@ -73,14 +73,16 @@ test('첫 모델이 바쁘면 다음 모델에 묻고, 둘 다 한도에 센다'
   expect(backup).not.toHaveBeenCalled()
 })
 
-test('두 모델이 모두 바쁘면 첫 모델에 한 번만 더 묻는다', async () => {
+test('두 모델이 모두 바쁘면 한도가 큰 다음 모델에 한 번만 더 묻는다', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const busy = async () => { throw new BusyError('503') }
   const options = { ip: '1.2.3.4', now, salt: 'salt', dailyLimit: 50, retryMs: 0 }
   const recovers = vi.fn<AskAi>(good).mockImplementationOnce(busy)
-  expect((await makeCourse(request, { ...options, ask: recovers, backup: busy })).source).toBe('ai')
+  const first = vi.fn<AskAi>(busy)
+  expect((await makeCourse(request, { ...options, ask: first, backup: recovers })).source).toBe('ai')
+  expect(first).toHaveBeenCalledTimes(1)
   const always = vi.fn<AskAi>(busy)
-  expect((await makeCourse(request, { ...options, ask: always, backup: busy })).source).toBe('sample')
+  expect((await makeCourse(request, { ...options, ask: busy, backup: always })).source).toBe('sample')
   expect(always).toHaveBeenCalledTimes(2)
 })
 

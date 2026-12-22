@@ -4,7 +4,7 @@ import type { Candidate } from './candidates'
 import type { AskAi, Suggestion } from './gemini'
 import { planCourse } from './plan-course'
 
-const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food'], note: '' }
+const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 900, tastes: ['food'], note: '' }
 const place = (id: string, hoursText = '10:00~22:00'): Candidate => ({
   id, title: `가게 ${id}`, address: '서울', taste: 'food', lat: 37.5446, lng: 127.0557, hoursText, restText: '연중무휴',
 })
@@ -36,6 +36,21 @@ test('갈 수 없는 곳이 있으면 이유를 붙여 한 번 더 묻는다', a
   ])
   expect(stops).toHaveLength(3)
   expect(dropped).toEqual([])
+})
+
+test('두 시간 넘게 남으면 더 채우라고 한 번 묻고, 못 채워도 그대로 쓴다', async () => {
+  const day = { ...request, end: 1140 }
+  const ask = answers([pick(1), pick(2)], [pick(1), pick(2), pick(3)])
+  expect((await planCourse(day, candidates, ask)).stops).toHaveLength(3)
+  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toEqual([{ problem: '14:00에 끝나 300분이 남습니다. 갈 곳을 더 고르거나 더 오래 머뭅니다' }])
+  expect((await planCourse(day, candidates, answers([pick(1), pick(2)], new Error('시간 초과')))).stops).toHaveLength(2)
+})
+
+test('여섯 곳을 채웠으면 시간이 남아도 다시 묻지 않는다', async () => {
+  const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => place(id))
+  const ask = answers(many.map((_, i) => ({ ...pick(i + 1), stayMinutes: 15 })))
+  await planCourse({ ...request, end: 1140 }, many, ask)
+  expect(ask).toHaveBeenCalledTimes(1)
 })
 
 test('두 번째에도 어긋나면 장소가 많이 남은 쪽을 쓰고 뺀 곳을 알린다', async () => {

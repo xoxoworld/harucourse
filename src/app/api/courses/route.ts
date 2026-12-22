@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? '',
       now,
       salt: USAGE_SALT ?? '',
-      dailyLimit: Number(DAILY_AI_LIMIT || 50),
+      dailyLimit: Number(DAILY_AI_LIMIT || 400),
     })
     return Response.json(course)
   } catch (error) {

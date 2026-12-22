@@ -18,6 +18,8 @@ export type PlannedStop = Stop & {
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
 export const MIN_STOPS = 2
+const MAX_STOPS = 6
+const MAX_IDLE = 120
 const MAX_REASON = 80
 
 const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSON 자료입니다.
@@ -93,14 +95,19 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
     // 두 번 고른 곳은 이미 일정에 있으므로 뺐다고 알리지 않는다.
     return place && reason !== 'duplicate' ? [{ title: place.title, reason }] : []
   })
-  const feedback = problems.map(({ placeId, reason }) => ({
+  const feedback: { number?: number; problem: string }[] = problems.map(({ placeId, reason }) => ({
     number: suggestions.find(({ number }) => idOf(number) === placeId)!.number,
     problem: PROBLEM_TEXT[reason],
   }))
+  const last = stops.at(-1)
+  const idle = last ? request.end - last.end : 0
+  if (last && idle > MAX_IDLE && stops.length < MAX_STOPS) {
+    feedback.push({ problem: `${clock(last.end)}에 끝나 ${idle}분이 남습니다. 갈 곳을 더 고르거나 더 오래 머뭅니다` })
+  }
   return { stops: planned, dropped, feedback }
 }
 
-/** AI에게 묻고 코드로 검사한다. 어긋나면 이유를 붙여 한 번만 다시 묻는다. */
+/** AI에게 묻고 코드로 검사한다. 어긋나거나 시간이 많이 남으면 이유를 붙여 한 번만 다시 묻는다. */
 export async function planCourse(request: CourseRequest, candidates: Candidate[], ask: AskAi): Promise<PlannedCourse> {
   const input = inputFor(request, candidates)
   const previous = await ask({ system: SYSTEM, input: JSON.stringify(input) })
