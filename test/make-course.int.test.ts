@@ -3,7 +3,7 @@ import { POST } from '../src/app/api/courses/route'
 import type { CourseRequest } from '../src/lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../src/lib/sample-places'
 import { db } from '../src/server/db'
-import type { AskAi } from '../src/server/gemini'
+import { BusyError, type AskAi } from '../src/server/gemini'
 import { makeCourse } from '../src/server/make-course'
 import { takeUsage } from '../src/server/usage'
 
@@ -61,6 +61,35 @@ test('전체 한도는 다시 묻기도 세고, 넘으면 예시 코스', async 
   expect(calls).toBe(3)
   expect(await make(wrong, { dailyLimit: 3 })).toMatchObject({ source: 'sample', notice: '오늘 준비된 AI 사용량이 모두 찼습니다. 예시 코스를 보여 드립니다.' })
   expect(calls).toBe(3)
+})
+
+test('첫 모델이 바쁘면 다음 모델에 묻고, 둘 다 한도에 센다', async () => {
+  const busy = vi.fn<AskAi>(async () => { throw new BusyError('503') })
+  const options = { ip: '1.2.3.4', now, salt: 'salt' }
+  expect((await makeCourse(request, { ...options, ask: busy, backup: good, dailyLimit: 50 })).source).toBe('ai')
+  expect(await db.usage.findFirst({ where: { key: 'ai' } })).toMatchObject({ count: 2 })
+  const backup = vi.fn(good)
+  expect(await makeCourse(request, { ...options, ask: busy, backup, dailyLimit: 3 })).toMatchObject({ source: 'sample', notice: expect.stringContaining('사용량이 모두') })
+  expect(backup).not.toHaveBeenCalled()
+})
+
+test('두 모델이 모두 바쁘면 첫 모델에 한 번만 더 묻는다', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const busy = async () => { throw new BusyError('503') }
+  const options = { ip: '1.2.3.4', now, salt: 'salt', dailyLimit: 50, retryMs: 0 }
+  const recovers = vi.fn<AskAi>(good).mockImplementationOnce(busy)
+  expect((await makeCourse(request, { ...options, ask: recovers, backup: busy })).source).toBe('ai')
+  const always = vi.fn<AskAi>(busy)
+  expect((await makeCourse(request, { ...options, ask: always, backup: busy })).source).toBe('sample')
+  expect(always).toHaveBeenCalledTimes(2)
+})
+
+test('바쁜 것이 아닌 실패는 다음 모델에 묻지 않는다', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const backup = vi.fn(good)
+  const slow: AskAi = async () => { throw new Error('시간 초과') }
+  expect((await makeCourse(request, { ask: slow, backup, ip: '', now, salt: 'salt', dailyLimit: 50 })).source).toBe('sample')
+  expect(backup).not.toHaveBeenCalled()
 })
 
 test('AI가 실패하거나 키가 없으면 예시 코스', async () => {

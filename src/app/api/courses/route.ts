@@ -2,18 +2,20 @@ import { parseCourseRequest } from '../../../lib/course-request'
 import { createGemini } from '../../../server/gemini'
 import { makeCourse } from '../../../server/make-course'
 
-// Gemini를 최대 두 번, 25초씩 기다린다.
-export const maxDuration = 60
+// Gemini를 최대 두 번, 25초씩 기다린다. 바쁘다는 답을 받고 다른 모델에 묻는 시간도 더한다.
+export const maxDuration = 90
 
 export async function POST(request: Request) {
   const now = new Date()
   const parsed = parseCourseRequest(await request.json().catch(() => null), now)
   if (!parsed.ok) return Response.json({ message: parsed.message }, { status: 400 })
 
-  const { GEMINI_API_KEY, GEMINI_MODEL, USAGE_SALT, DAILY_AI_LIMIT } = process.env
+  const { GEMINI_API_KEY, USAGE_SALT, DAILY_AI_LIMIT } = process.env
   try {
     const course = await makeCourse(parsed.value, {
-      ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, GEMINI_MODEL || 'gemini-3.5-flash-lite') : null,
+      // 비교 결과는 docs/stage1b-result.md에 있다.
+      ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium') : null,
+      backup: GEMINI_API_KEY ? createGemini(GEMINI_API_KEY, 'gemini-3.5-flash-lite') : undefined,
       // Vercel이 이 헤더를 직접 채우므로 이용자가 바꿀 수 없다.
       ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? '',
       now,

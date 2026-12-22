@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createGemini } from './gemini'
+import { BusyError, createGemini } from './gemini'
 
 const KEY = 'test-secret-key'
 afterEach(() => vi.unstubAllGlobals())
@@ -46,4 +46,16 @@ test('답이 잘려도 이어받기로 한도를 더 쓰지 않는다', async ()
 test('형식이 다른 답의 내용은 오류에 남기지 않는다', async () => {
   reply('제 전화번호는 010 입니다')
   await expect(ask()).rejects.toThrow(/^Gemini 답의 형식이 다릅니다$/)
+})
+
+test.each([[429, true], [503, true], [400, false], [500, false]])('%i 오류는 바쁜 것인가: %s', async (status, busy) => {
+  reply('오류', status)
+  expect((await ask().catch((error) => error)) instanceof BusyError).toBe(busy)
+})
+
+test('세 곳 이상 고르라고 스키마로 요구한다', async () => {
+  const fetcher = reply('{"picks":[{"number":1,"stayMinutes":60,"reason":""}]}')
+  await ask()
+  const body = JSON.parse(await new Request(...fetcher.mock.calls[0]).text())
+  expect(body.response_format.schema.properties.picks.minItems).toBe(3)
 })

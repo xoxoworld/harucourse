@@ -2,12 +2,13 @@ import { createHmac } from 'node:crypto'
 import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import { findCandidates, findPlaces } from './candidates'
-import type { AskAi } from './gemini'
+import { BusyError, type AskAi } from './gemini'
 import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
 import { takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
-type Options = { ask: AskAi | null; ip: string; now: Date; salt: string; dailyLimit: number }
+/** backup은 ask가 바쁠 때 묻는 모델 */
+type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number }
 
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
@@ -26,7 +27,7 @@ async function sampleCourse(request: CourseRequest, reason: string): Promise<Cou
   return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
 
-export async function makeCourse(request: CourseRequest, { ask, ip, now, salt, dailyLimit }: Options): Promise<CourseResult> {
+export async function makeCourse(request: CourseRequest, { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options): Promise<CourseResult> {
   const unavailable = '지금은 AI로 만들 수 없어'
   if (!ask) return sampleCourse(request, unavailable)
 
@@ -36,9 +37,21 @@ export async function makeCourse(request: CourseRequest, { ask, ip, now, salt, d
   const person = createHmac('sha256', salt).update(ip).digest('hex')
   if (!(await takeUsage(person, PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
 
-  const countedAsk: AskAi = async (prompt) => {
+  const counted = (model: AskAi): AskAi => async (prompt) => {
     if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')
-    return ask(prompt)
+    return model(prompt)
+  }
+  const countedAsk: AskAi = async (prompt) => {
+    // 바쁘다는 답은 금방 오고 금방 풀린다. 다른 모델에 묻고, 그것도 바쁘면 잠시 뒤 한 번만 더 묻는다.
+    for (const model of backup ? [ask, backup] : [ask]) {
+      try {
+        return await counted(model)(prompt)
+      } catch (error) {
+        if (!(error instanceof BusyError)) throw error
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryMs))
+    return counted(ask)(prompt)
   }
   try {
     return { source: 'ai', notice: null, ...(await planCourse(request, candidates, countedAsk)) }
