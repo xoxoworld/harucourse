@@ -61,7 +61,7 @@ export type TourApi = {
 function plain(html: string) {
   return html
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -132,9 +132,11 @@ export function createTourApi(
         total = body.totalCount
         items.push(...body.items)
       }
-      if (items.length !== total) throw new Error(`locationBasedList2: 개수가 맞지 않음 (${items.length} / ${total})`)
+      const places = z.array(listedSchema).parse(items)
+      const unique = new Set(places.map((place) => place.contentid)).size
+      if (unique !== total) throw new Error(`locationBasedList2: 개수가 맞지 않음 (${unique} / ${total})`)
 
-      return z.array(listedSchema).parse(items).map((item) => {
+      return places.map((item) => {
         const licensed = item.firstimage !== '' && /^Type[13]$/.test(item.cpyrhtDivCd)
         return {
           contentId: item.contentid,

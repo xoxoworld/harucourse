@@ -33,6 +33,15 @@ test('받은 수가 totalCount와 다르면 멈춘다', async () => {
   await expect(api(() => ok([listed(1)], 2)).list(AREAS[0], 38)).rejects.toThrow(/개수/)
 })
 
+test('쪽 사이에 같은 곳이 겹치면 빠진 곳이 있다는 뜻이라 멈춘다', async () => {
+  await expect(api(() => ok([listed(1), listed(1)])).list(AREAS[0], 38)).rejects.toThrow(/개수/)
+})
+
+test('한글을 꺾쇠로 감싼 제목은 태그로 보지 않는다', async () => {
+  const tour = api(() => ok([{ opentimefood: '<b>&lt;평일&gt;</b> 11:00~21:00', restdatefood: '<주말>' }]))
+  expect(await tour.detail('1', 39)).toEqual({ hoursText: '<평일> 11:00~21:00', restText: '<주말>' })
+})
+
 test('0곳은 오류가 아니다', async () => {
   expect(await api(() => ok([])).list(AREAS[0], 14)).toEqual([])
 })
