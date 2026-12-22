@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test'
+import { db } from '../src/server/db'
+import { signIn } from '../test/setup/auth'
+import { course } from './course-fixture'
+import { fakeMap } from './fake-map'
+
+const updatedAt = new Date('2027-01-02T16:00:00Z') // 서울 1월 3일
+async function owner(page: Page, count = 1) {
+  const { user, cookies } = await signIn('실명')
+  await page.context().addCookies(cookies)
+  const ids: string[] = []
+  for (let i = 0; i < count; i += 1) {
+    const { id } = await db.savedCourse.create({ data: { userId: user.id, areaId: i ? 'hongdae' : 'seongsu', date: '2027-01-04', start: 720, end: 1140, stops: course.stops, updatedAt: new Date(updatedAt.getTime() - i * 1000) } })
+    ids.push(id)
+  }
+  await fakeMap(page)
+  return ids
+}
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= 390)
+
+test('내 코스: 로그인 전, 비어 있을 때, 목록', async ({ page }) => {
+  await page.goto('/courses')
+  await expect(page.getByRole('main').getByRole('button', { name: '구글로 로그인' })).toBeVisible()
+  await owner(page, 0)
+  await page.reload()
+  await expect(page.getByText('저장한 코스가 없습니다.')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: '코스 만들기' })).toHaveAttribute('href', '/')
+  const [id] = await owner(page, 2)
+  await page.reload()
+  const items = page.getByRole('main').getByRole('listitem')
+  await expect(items).toHaveCount(2)
+  await expect(items.nth(0)).toContainText('성수')
+  await expect(items.nth(0)).toContainText('2027년 1월 4일')
+  await expect(items.nth(0)).toContainText('제주국수, 성수연방')
+  await expect(items.nth(1)).toContainText('홍대')
+  expect(await fits(page)).toBe(true)
+  await items.nth(0).getByRole('link').click()
+  await expect(page).toHaveURL(`/courses/${id}`)
+})
+
+test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없다', async ({ page, browser }) => {
+  const [id] = await owner(page)
+  await page.goto(`/courses/${id}`)
+  await page.getByRole('button', { name: '공유 링크 만들기' }).click()
+  const address = page.getByRole('textbox', { name: '공유 주소' })
+  await expect(address).toHaveValue(/^http:\/\/localhost:3100\/s\/[0-9a-f-]{36}$/)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: '복사' }).click()
+  await expect(page.locator('.said')).toHaveText('복사했습니다.')
+  const url = await address.inputValue()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url)
+  expect(await fits(page)).toBe(true)
+
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await fakeMap(guest)
+  await guest.goto(url)
+  const main = guest.getByRole('main')
+  await expect(main.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()
+  await expect(guest).toHaveTitle('성수 하루코스')
+  await expect(main.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
+  await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })).toBeVisible()
+  await expect(main).toContainText('1월 3일에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.')
+  for (const name of [/앞으로$/, /바꾸기$/, /고정$/, /저장/, /삭제/, /공유/]) await expect(main.getByRole('button', { name })).toHaveCount(0)
+  expect(await guest.content()).not.toContain('실명')
+  await expect(guest.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
+  expect(await fits(guest)).toBe(true)
+
+  await page.getByRole('button', { name: '공유 끄기' }).click()
+  await expect(page.getByRole('button', { name: '공유 링크 만들기' })).toBeVisible()
+  for (const gone of [url, url.replace(/[^/]+$/, 'x')]) {
+    await guest.goto(gone)
+    await expect(main).toContainText('공유가 끝났거나 없는 코스입니다.')
+  }
+  await guest.context().close()
+})
+
+test('복사가 막혀도 주소를 고를 수 있고, 지도가 없어도 일정이 보인다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.unrouteAll()
+  await page.route('**/dapi.kakao.com/**', (route) => route.abort())
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }) })
+  await page.goto(`/courses/${id}`)
+  await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: '공유 링크 만들기' }).click()
+  await page.getByRole('button', { name: '복사' }).click()
+  await expect(page.locator('.said')).toHaveText('복사하지 못했습니다. 선택된 주소를 직접 복사해 주세요.')
+  expect(await page.evaluate(() => getSelection()!.toString())).toContain('/s/')
+})
+
+test('두 번 눌러 삭제하고, 남의 코스는 없는 코스로 보인다', async ({ page }) => {
+  const [id, other] = await owner(page, 2)
+  await page.goto(`/courses/${id}`)
+  await page.getByRole('button', { name: '삭제', exact: true }).click()
+  await page.getByRole('button', { name: '코스 삭제' }).click()
+  await expect(page).toHaveURL('/courses')
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
+  await page.goto(`/courses/${id}`)
+  await expect(page.getByRole('main')).toContainText('저장한 코스를 찾지 못했습니다.')
+  await owner(page)
+  await page.goto(`/courses/${other}`)
+  await expect(page.getByRole('main')).toContainText('저장한 코스를 찾지 못했습니다.')
+})

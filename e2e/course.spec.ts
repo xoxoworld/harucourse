@@ -84,7 +84,7 @@ test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async 
   await page.route('**/api/courses', async (route) => { count += 1; await held; await route.fulfill({ json: course }) })
   await page.goto('/')
   await makeButton(page).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
-  await expect(page.getByRole('status')).toContainText('만들고 있습니다')
+  await expect(page.getByRole('main').getByRole('status')).toContainText('만들고 있습니다')
   await page.getByLabel('바라는 점').press('Enter')
   release()
   await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()

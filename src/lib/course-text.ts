@@ -1,4 +1,5 @@
 import type { Problem, Stop } from './course'
+import { AREAS, type Area } from './areas'
 import type { Travel } from './travel'
 
 /** 0시부터 지난 분을 "14:30"으로. 자정을 넘으면 "다음날 01:00". */
@@ -12,6 +13,15 @@ export function hoursLabel({ hours, restKnown }: Pick<Stop, 'hours' | 'restKnown
   if (hours === 'unknown') return '영업시간 미확인'
   return restKnown ? '이 시각 영업' : '휴무일 미확인'
 }
+
+export const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
+
+export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id === areaId)!.name} 하루코스`
+
+export const dayText = (date: string) => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date))
+
+export const savedText = (at: Date) =>
+  `${new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(at)}에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.`
 
 const WHY: Partial<Record<Problem['reason'], string>> = { closed: ' 그 시각에 영업하지 않습니다.', 'too-late': ' 끝나는 시각을 넘깁니다.' }
 export const cannotVisit = (title: string, reason: Problem['reason']) => `${title}에 갈 수 없습니다.${WHY[reason] ?? ''}`

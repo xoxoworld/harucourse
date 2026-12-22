@@ -6,10 +6,12 @@ AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각�
 
 나온 코스는 고칠 수 있습니다. 순서를 바꾸거나 한 곳만 바꾸면 AI 없이 시각을 다시 계산하고, 마음에 드는 곳을 고정하면 나머지만 AI가 다시 짭니다.
 
-- 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Vitest, Playwright
+구글로 로그인하면 코스를 저장하고, 로그인 없이 볼 수 있는 링크로 공유할 수 있습니다. 저장할 때 브라우저는 장소 번호와 머무는 시간만 보내고 나머지는 서버가 다시 계산합니다. 구글 토큰, 프로필 사진, IP는 저장하지 않습니다.
+
+- 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Better Auth, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
-- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기)
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유)
 - 장소 정보 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행
@@ -17,7 +19,7 @@ AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각�
 Node 24와 Docker가 필요합니다.
 
 1. `docker compose up -d --wait`
-2. `.env.example`을 보고 `.env`(`DATABASE_URL`)와 `.env.local`(나머지)을 만듭니다. `GEMINI_API_KEY`가 없으면 예시 코스만 나오고, 카카오 키가 없으면 지도 없이 일정만 나옵니다.
+2. `.env.example`을 보고 `.env`(`DATABASE_URL`)와 `.env.local`(나머지)을 만듭니다. `GEMINI_API_KEY`가 없으면 예시 코스만 나오고, 카카오 키가 없으면 지도 없이 일정만 나옵니다. 구글 로그인 값 네 개 중 하나라도 없으면 로그인과 저장이 보이지 않습니다.
 3. `npm install`
 4. `npx prisma migrate deploy`
 5. `npm run places:import` (TourAPI 하루 한도에 걸리면 다음 날 다시 실행하면 이어서 받습니다)
@@ -34,4 +36,6 @@ Vercel(함수 지역은 `vercel.json`의 싱가포르)과 Neon(같은 싱가포�
 - 첫 빌드 전에 Vercel 환경 변수를 넣습니다. `NEXT_PUBLIC_KAKAO_MAP_KEY`는 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
 - Vercel의 `DATABASE_URL`에는 Neon의 pooled 주소를, 마이그레이션에는 direct 주소를 씁니다.
 - `.env.neon`에 `DATABASE_URL`(direct 주소)을 적고 `npm run places:publish`를 실행하면 표를 만들고 로컬의 장소를 옮깁니다.
+- 표만 바뀌었으면 합치기 전에 `npm run db:deploy`를 실행합니다. 장소는 건드리지 않습니다.
+- 구글 로그인은 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_SECRET`(로컬과 다른 값), `BETTER_AUTH_URL`(실제 주소)을 Production에만 넣습니다. 구글 콘솔의 돌아올 주소는 `<실제 주소>/api/auth/callback/google`입니다.
 - `TOUR_API_KEY`는 장소를 가져올 때만 쓰므로 Vercel에 넣지 않습니다.

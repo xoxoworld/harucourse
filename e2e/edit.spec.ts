@@ -1,32 +1,6 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 import { toEditPlace, type EditPlace } from '../src/lib/edit-course'
-import type { CourseResult } from '../src/server/make-course'
-import type { PlannedStop } from '../src/server/plan-course'
-import { fakeMap } from './fake-map'
-
-const stop = (placeId: string, title: string, start: number, extra: Partial<PlannedStop> = {}): PlannedStop => ({
-  placeId, title, start, end: start + 60, address: '서울 성동구', taste: 'cafe', lat: 37.5446, lng: 127.0557,
-  hoursText: '10:00~22:00', restText: '연중무휴', hours: 'open', restKnown: true, travel: { mode: 'walk', minutes: 0 }, reason: '', ...extra,
-})
-const course: CourseResult = {
-  source: 'ai', notice: null, dropped: [],
-  stops: [
-    stop('1', '제주국수', 720, { travel: null, taste: 'food' }),
-    stop('2', '성수연방', 780),
-    stop('3', '이름이아주아주아주길어서한줄에들어가지않는카페본점성수낙낙플래그십스토어', 840),
-  ],
-}
-
-async function open(page: Page, made: CourseResult = course) {
-  await fakeMap(page)
-  await page.route('**/api/courses', (route) => route.fulfill({ json: made }))
-  await page.goto('/')
-  await page.getByRole('button', { name: '코스 만들기' }).click()
-  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
-  await expect(items).toHaveCount(made.stops.length)
-  return items
-}
-const said = (page: Page) => page.locator('.said')
+import { course, open, said, stop } from './course-fixture'
 
 test('순서를 바꾸면 시각과 지도가 따라 바뀌고 초점이 남는다', async ({ page }) => {
   const items = await open(page)
