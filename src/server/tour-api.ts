@@ -4,6 +4,9 @@ import type { Area } from '../lib/areas'
 const BASE_URL = 'https://apis.data.go.kr/B551011/KorService2/'
 const PAGE_SIZE = 100
 const RADIUS_M = 1000
+const MAX_ATTEMPTS = 4
+/** TourAPI 오류 23: 초당 요청 수 초과. 하루 한도(22)는 기다려도 풀리지 않아 다시 시도하지 않는다. */
+const PER_SECOND_LIMIT = /"returnReasonCode"\s*:\s*"23"|<returnReasonCode>23</
 
 /** 가져오는 분류와, 분류마다 다른 영업시간 · 휴무일 필드 이름 */
 const DETAIL_FIELDS: Record<number, { hours: string; rest: string }> = {
@@ -68,14 +71,30 @@ function plain(html: string) {
     .trim()
 }
 
-export function createTourApi(key: string, fetcher: typeof fetch = fetch): TourApi {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export function createTourApi(
+  key: string,
+  fetcher: typeof fetch = fetch,
+  { intervalMs = 200, retryMs = 1500 } = {},
+): TourApi {
+  let nextSlot = 0
+  /** 동시에 불러도 요청 시작은 intervalMs씩 떨어뜨린다. */
+  async function waitForSlot() {
+    const now = Date.now()
+    const slot = Math.max(now, nextSlot)
+    nextSlot = slot + intervalMs
+    if (slot > now) await sleep(slot - now)
+  }
+
   /** 오류 응답이 키를 되돌려 보낼 수 있다. 자르기 전에 가려야 일부도 남지 않는다. */
   const fail = (operation: string, detail: string) => {
     const masked = detail.replaceAll(key, '[키]').replaceAll(encodeURIComponent(key), '[키]')
     return new Error(`${operation}: ${masked.slice(0, 300)}`)
   }
 
-  async function call(operation: string, params: Record<string, string>) {
+  async function call(operation: string, params: Record<string, string>, attempt = 1): Promise<z.infer<typeof envelopeSchema>['response']['body']> {
+    await waitForSlot()
     const query = new URLSearchParams({ serviceKey: key, MobileOS: 'ETC', MobileApp: 'harucourse', _type: 'json', ...params })
     let response: Response
     let text: string
@@ -84,6 +103,10 @@ export function createTourApi(key: string, fetcher: typeof fetch = fetch): TourA
       text = await response.text()
     } catch (error) {
       throw fail(operation, `연결 실패 ${String(error)}`)
+    }
+    if (attempt < MAX_ATTEMPTS && PER_SECOND_LIMIT.test(text)) {
+      await sleep(retryMs * attempt)
+      return call(operation, params, attempt + 1)
     }
     if (!response.ok) throw fail(operation, `HTTP ${response.status} ${text}`)
     let json: unknown

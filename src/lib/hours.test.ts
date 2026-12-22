@@ -84,3 +84,66 @@ test('공휴일 목록이 없는 해에는 명절 휴무를 판단하지 않는�
   expect(on('11:00~21:00', '2028-01-04', '설·추석 당일')).toBeNull()
   expect(on('11:00~21:00', '2028-01-04', '연중무휴')?.sessions).toHaveLength(1)
 })
+
+const isClosed = (rest: string, date: string) => on('09:00~18:00', date, rest)?.sessions.length === 0
+
+test.each([
+  '매주 월요일 (단, 월요일이 공휴일인 경우 개방하며, 그 다음 첫 번째 평일에 휴관)',
+  '매주 월요일※ 단, 정기휴일이 공휴일 및 대체공휴일과 겹칠 경우에는 개방하며, 그 다음의 첫 번째 비공휴일이 정기휴일임',
+  '매주 월요일 (단, 공휴일이 월요일인 경우 그 다음날 휴무)',
+])('쉬는 요일이 공휴일이면 열고 다음 평일에 쉰다: %s', (rest) => {
+  expect(isClosed(rest, '2027-03-01')).toBe(false)
+  expect(isClosed(rest, '2027-03-02')).toBe(true)
+  expect(isClosed(rest, '2027-03-08')).toBe(true)
+  expect(isClosed(rest, '2027-03-09')).toBe(false)
+  expect(on('09:00~18:00', '2028-03-06', rest)).toBeNull()
+})
+
+test('연휴가 이어지면 연휴가 끝난 평일에 쉰다', () => {
+  const rest = '매주 월요일 (단, 월요일이 공휴일인 경우 개방하며, 그 다음 첫 번째 평일에 휴관)'
+  expect(isClosed(rest, '2027-02-08')).toBe(false)
+  expect(isClosed(rest, '2027-02-09')).toBe(false)
+  expect(isClosed(rest, '2027-02-10')).toBe(true)
+})
+
+test.each(['매주 월요일 (단, 월요일이 공휴일인 경우 정상 개장)', '매주 월요일 (단, 월요일이 공휴일인 경우 정상영업)'])(
+  '공휴일에만 열고 대신 쉬는 날은 없다: %s', (rest) => {
+    expect(isClosed(rest, '2027-03-01')).toBe(false)
+    expect(isClosed(rest, '2027-03-02')).toBe(false)
+    expect(isClosed(rest, '2027-03-08')).toBe(true)
+  })
+
+test('이름이 있는 휴일과 날짜', () => {
+  const rest = '매주 주말 / 개교기념일(10월 15일) / 부처님오신날 / 크리스마스 / 법정공휴일 / 임시공휴일'
+  for (const date of ['2027-01-09', '2027-10-15', '2027-05-13', '2027-12-25', '2027-03-01']) expect(isClosed(rest, date)).toBe(true)
+  expect(isClosed(rest, '2027-01-04')).toBe(false)
+  expect(isClosed('매달 1, 3번째 월요일 정기 휴무', '2027-01-04')).toBe(true)
+  expect(isClosed('매달 1, 3번째 월요일 정기 휴무', '2027-01-11')).toBe(false)
+})
+
+test('휴무일에 문의 안내만 있으면 모르는 것으로 표시한다', () => {
+  expect(on('10:00~19:00※ 자세한 사항은 전화문의 요망', '2027-01-04', '※ 자세한 사항은 전화문의 요망')).toMatchObject({ restKnown: false })
+})
+
+test('실제 자료에서 더 나온 시간 형식', () => {
+  expect(on('평일 11:30~22:00주말 및 공휴일 13:00~22:00', '2027-03-01')?.sessions[0].start).toBe(t(13))
+  expect(on('09:00~18:00 (점심시간 12:00~13:00)')?.sessions).toHaveLength(2)
+  expect(on('13:00-02:00(익일)')).toEqual(one(t(13), t(26)))
+  expect(on('11:00-23:00(B.T 15:00-17:00, L.O 21:30)')?.sessions[1]).toEqual({ start: t(17), end: t(23), lastEntry: t(21, 30) })
+  const palace = '[2월~5월/9월~10월]- 09:00~18:00- 입장 마감 17:00[6월~8월]- 09:00~18:30- 입장 마감 17:30[11월~1월]- 09:00~17:30- 입장 마감 16:30'
+  expect(on(palace, '2027-03-02')).toEqual(one(t(9), t(18), t(17)))
+  expect(on(palace, '2027-10-05')).toEqual(one(t(9), t(18), t(17)))
+  expect(on(palace, '2027-07-06')).toEqual(one(t(9), t(18, 30), t(17, 30)))
+})
+
+test.each([
+  ['11:00~22:30평일 브레이크 타임 15:30~16:30※ 주말에는 브레이크 타임 없이 영업', '연중무휴'],
+  ['[1층 카페]10:00~20:00[2층·3층]11:00~20:00', '연중무휴'],
+  ['11:00-21:00', '정기휴무일'],
+  ['16:00~20:00', '월2회'],
+  ['11:00~22:00', '연중무휴※ 일부 매장 명절 연휴 휴점'],
+])('여전히 미확인: %s / %s', (hours, rest) => expect(on(hours, '2027-01-04', rest)).toBeNull())
+
+test('저녁 마지막 주문이 준비시간보다 이르면 원문이 틀린 것이라 미확인', () => {
+  expect(on('09:00~21:00- 점심 마지막 주문 15:00- 준비시간 15:30~16:30- 저녁 마지막 주문 15:00')).toBeNull()
+})

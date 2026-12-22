@@ -30,5 +30,7 @@ export const HOLIDAYS: Record<string, '설날' | '추석' | '공휴일'> = {
 /** 설날과 추석 당일 */
 export const FEAST_DAYS = ['2027-02-07', '2027-09-15']
 
+export const BUDDHAS_BIRTHDAY = '2027-05-13'
+
 /** 공휴일을 아는 기간인가 */
 export const holidaysKnown = (date: string) => date >= '2026-12-01' && date <= '2027-12-31'

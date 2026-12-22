@@ -1,4 +1,4 @@
-import { FEAST_DAYS, HOLIDAYS, holidaysKnown } from './holidays'
+import { BUDDHAS_BIRTHDAY, FEAST_DAYS, HOLIDAYS, holidaysKnown } from './holidays'
 
 /** 0시부터 지난 분. 자정을 넘으면 1440보다 크다. */
 export type Session = { start: number; end: number; lastEntry: number }
@@ -13,13 +13,13 @@ type Rule = {
   holiday: boolean
   open: Range[]
   breaks: Range[]
-  lasts: number[]
+  lasts: { time: number; dinner: boolean }[]
 }
 
 const DAY = 24 * 60
 const WEEK = '일월화수목금토'
 const WEEKDAYS = /([일월화수목금토])(?:요일)?(?:\s*~\s*([일월화수목금토])(?:요일)?)?(?![가-힣])/
-const SEPARATOR = /[\s[\]()/,·:-]+/
+const SEPARATOR = /[\s[\]()/,·:-]+|및(?=\s)/
 
 function clean(text: string | null) {
   return (text ?? '')
@@ -57,9 +57,37 @@ function scan(text: string, tokens: [RegExp, (match: string[]) => void][]) {
   return true
 }
 
+const dateAfter = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
+const isWorkday = (date: string) => !(date in HOLIDAYS) && ![0, 6].includes(weekdayOf(date))
+
+/** "쉬는 요일이 공휴일이면 연다"는 단서. 뒤에 "그 다음"이 있으면 대신 다음 평일에 쉰다. */
+const HOLIDAY_SWAP = new RegExp(
+  '(?:※|\\()\\s*단,?\\s*(?:' +
+    '(?:정기휴일|[일월화수목금토]요일)이 공휴일(?: 및 대체공휴일)?(?:인|과 겹칠) 경우(?:에는|에)?\\s*(?:정상\\s*)?(?:개방|개장|개관|영업|운영)' +
+    '(?:하며,?\\s*그 다음(?:의)? 첫 ?번째 (?:평일|비공휴일)(?:에 휴관|에 휴무|이 정기휴일임?))?' +
+    '|공휴일이 [일월화수목금토]요일인 경우 그 다음 ?날 휴무' +
+  ')\\)?\\.?$',
+)
+
+/** 쉬는 요일이 공휴일과 겹치면 열고, movesOn이면 이어지는 첫 평일에 쉰다. */
+function closedWithSwap(weekly: Set<number>, date: string, movesOn: boolean) {
+  if (weekly.has(weekdayOf(date)) && !(date in HOLIDAYS)) return true
+  if (!movesOn || !isWorkday(date)) return false
+  for (let before = dateAfter(date, -1); !isWorkday(before); before = dateAfter(before, -1)) {
+    if (before in HOLIDAYS && weekly.has(weekdayOf(before))) return true
+  }
+  return false
+}
+
 /** 그날 쉬는지. 글을 읽지 못하면 null. */
-function closedOn(text: string, day: Day): boolean | null {
+function closedOn(rest: string, day: Day): boolean | null {
+  const swap = rest.match(HOLIDAY_SWAP)?.[0]
+  if (swap && !holidaysKnown(day.date)) return null
+  const text = swap ? rest.replace(swap, '').trim() : rest
   if (!text) return false
+  const weekly = new Set<number>()
   let closed = false
   let known = true
   let nths: number[] = []
@@ -73,10 +101,11 @@ function closedOn(text: string, day: Day): boolean | null {
   const LAST = -1
 
   const understood = scan(text, [
-    [/연중\s*무휴|없음|휴무|휴관|휴점/, () => {}],
+    [/연중\s*무휴|없음|(?:정기\s*)?(?:휴무(?!일)|휴관(?!일)|휴점)|개교기념일/, () => {}],
     [/매주/, () => { nths = [] }],
     [/매[월달]/, () => { nths = [] }],
     [/(첫|둘|셋|넷|다섯)째\s*주?/, ([, word]) => { nths.push(['첫', '둘', '셋', '넷', '다섯'].indexOf(word) + 1) }],
+    [/([1-5])(?:번째\s*주?|(?=[\s,\d]*번째))/, ([, nth]) => { nths.push(Number(nth)) }],
     [/마지막\s*주?/, () => { nths.push(LAST) }],
     [/(\d{1,2})월\s*(\d{1,2})일/, ([, month, date]) => {
       if (Number(month) === day.month && Number(date) === day.dayOfMonth) closed = true
@@ -88,13 +117,17 @@ function closedOn(text: string, day: Day): boolean | null {
         const named = (holiday === '설날' && /설|명절/.test(phrase)) || (holiday === '추석' && /추석|명절/.test(phrase))
         return named && (!feastOnly || FEAST_DAYS.includes(day.date))
       })],
-    [/(?:법정\s*)?공휴일/, () => holidayRule(() => day.date in HOLIDAYS)],
+    [/부처님\s*오신\s*날|석가탄신일/, () => holidayRule(() => day.date === BUDDHAS_BIRTHDAY)],
+    [/크리스마스|성탄절/, () => { if (day.month === 12 && day.dayOfMonth === 25) closed = true }],
+    [/(?:(?:법정|임시|대체)\s*)?공휴일/, () => holidayRule(() => day.date in HOLIDAYS)],
+    [/주말/, () => { weekly.add(0).add(6) }],
     [WEEKDAYS, (match) => {
-      const nthMatches = !nths.length || nths.includes(nthOfMonth) || (nths.includes(LAST) && isLast)
-      if (weekdaysOf(match).has(day.weekday) && nthMatches) closed = true
+      if (!nths.length) weekdaysOf(match).forEach((weekday) => weekly.add(weekday))
+      else if (weekdaysOf(match).has(day.weekday) && (nths.includes(nthOfMonth) || (nths.includes(LAST) && isLast))) closed = true
     }],
     [SEPARATOR, () => {}],
   ])
+  if (swap ? closedWithSwap(weekly, day.date, swap.includes('다음')) : weekly.has(day.weekday)) closed = true
   return understood && (closed || known) ? closed : null
 }
 
@@ -114,6 +147,7 @@ function readRules(text: string): Rule[] | null {
   let holiday = false
   let inHeading = true
   let kind: 'open' | 'break' | 'last' = 'open'
+  let dinner = false
   let broken = false
 
   const heading = () => {
@@ -142,11 +176,12 @@ function readRules(text: string): Rule[] | null {
 
   const understood = scan(text, [
     [/(?:[하동]절기\s*)?\(?(\d{1,2})월\s*~\s*(\d{1,2})월\)?/, ([, from, to]) => {
+      if (!inHeading) months = null
       heading()
       if (![from, to].every((month) => Number(month) >= 1 && Number(month) <= 12)) broken = true
-      else months = between(Number(from), Number(to), 12, 1)
+      else months = new Set([...(months ?? []), ...between(Number(from), Number(to), 12, 1)])
     }],
-    [/(\d{1,2}):(\d{2})\s*~\s*(?:익일|다음\s*날)?\s*(\d{1,2}):(\d{2})/, ([, h1, m1, h2, m2]) => {
+    [/(\d{1,2}):(\d{2})\s*~\s*(?:익일|다음\s*날)?\s*(\d{1,2}):(\d{2})(?:\s*\(익일\))?/, ([, h1, m1, h2, m2]) => {
       const start = minutes(h1, m1)
       const end = minutes(h2, m2)
       const range = { start, end: end <= start ? end + DAY : end }
@@ -155,12 +190,12 @@ function readRules(text: string): Rule[] | null {
       kind = 'open'
     }],
     [/(\d{1,2}):(\d{2})/, ([, hour, minute]) => {
-      if (kind === 'last') rule().lasts.push(minutes(hour, minute))
+      if (kind === 'last') rule().lasts.push({ time: minutes(hour, minute), dinner })
       else broken = true
     }],
     [/24시간(?:\s*(?:영업|운영))?|상시(?:\s*(?:개방|영업|운영))?/, () => rule().open.push({ start: 0, end: DAY })],
-    [/준비\s*시간|휴게\s*시간|브레이크\s*타임/, () => { kind = 'break' }],
-    [/(?:(?:점심|저녁)\s*)?(?:마지막\s*(?:주문|입장)|라스트\s*오더|입장\s*마감|주문\s*마감)/, () => { kind = 'last' }],
+    [/준비\s*시간|휴게\s*시간|점심\s*시간|브레이크\s*타임|B\.T\.?/, () => { kind = 'break' }],
+    [/(?:(점심|저녁)\s*)?(?:마지막\s*(?:주문|입장)|라스트\s*오더|입장\s*마감|주문\s*마감|L\.O\.?)/, ([, meal]) => { kind = 'last'; dinner = meal === '저녁' }],
     [/(?:영업|운영|이용)\s*시간|연중\s*무휴/, () => {}],
     [/매일/, heading],
     [/평일/, () => addWeekdays([1, 2, 3, 4, 5])],
@@ -202,7 +237,8 @@ function sessionsOf({ open, breaks, lasts }: Rule): Session[] | null {
       { start: rest.end, end, lastEntry: end })
   }
   for (const last of lasts) {
-    const session = [last, last + DAY]
+    if (last.dinner && breaks.some((rest) => last.time <= rest.start)) return null
+    const session = [last.time, last.time + DAY]
       .map((time) => ({ time, found: sessions.find(({ start, end }) => start <= time && time <= end) }))
       .find(({ found }) => found)
     if (!session?.found) return null
@@ -220,9 +256,9 @@ export function hoursOn(hoursText: string | null, restText: string | null, date:
     date,
     month: Number(date.slice(5, 7)),
     dayOfMonth: Number(date.slice(8, 10)),
-    weekday: new Date(`${date}T00:00:00Z`).getUTCDay(),
+    weekday: weekdayOf(date),
   }
-  const rest = clean(restText)
+  const rest = dropHarmlessNotes(clean(restText))
   const closed = closedOn(rest, day)
   if (closed) return { sessions: [], restKnown: true }
   if (closed === null) return null

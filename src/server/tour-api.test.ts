@@ -14,7 +14,7 @@ const api = (reply: (query: URLSearchParams, operation: string) => string | [num
     const url = new URL(String(input))
     const answer = reply(url.searchParams, url.pathname.split('/').pop()!)
     return typeof answer === 'string' ? new Response(answer) : new Response(answer[1], { status: answer[0] })
-  })
+  }, { intervalMs: 0, retryMs: 1 })
 
 test('list는 모든 쪽을 받는다', async () => {
   const tour = api((query) => {
@@ -58,6 +58,32 @@ test('상세가 없으면 빈 글이다', async () => {
 
 test('응답에서 영업시간 필드가 없어지면 빈 값으로 넘기지 않고 멈춘다', async () => {
   await expect(api(() => ok([{ contentid: '1' }])).detail('1', 39)).rejects.toThrow(/opentimefood/)
+})
+
+const limited = (code: string): [number, string] =>
+  [429, JSON.stringify({ OpenAPI_ServiceResponse: { cmmMsgHeader: { returnReasonCode: code } } })]
+
+test('초당 제한에 걸리면 쉬었다가 다시 시도한다', async () => {
+  let calls = 0
+  const tour = api(() => (++calls < 3 ? limited('23') : ok([])))
+  expect(await tour.detail('1', 39)).toEqual({ hoursText: '', restText: '' })
+  expect(calls).toBe(3)
+})
+
+test('초당 제한이 이어지면 네 번째에 멈추고, 하루 한도면 바로 멈춘다', async () => {
+  let calls = 0
+  await expect(api(() => { calls += 1; return limited('23') }).detail('1', 39)).rejects.toThrow(/429/)
+  expect(calls).toBe(4)
+  calls = 0
+  await expect(api(() => { calls += 1; return limited('22') }).detail('1', 39)).rejects.toThrow(/429/)
+  expect(calls).toBe(1)
+})
+
+test('요청 사이에 간격을 둔다', async () => {
+  const startedAt: number[] = []
+  const tour = createTourApi(KEY, async () => { startedAt.push(performance.now()); return new Response(ok([])) }, { intervalMs: 40 })
+  await Promise.all(['1', '2', '3'].map((id) => tour.detail(id, 39)))
+  expect(startedAt[2] - startedAt[0]).toBeGreaterThanOrEqual(70)
 })
 
 test('오류에 키가 일부라도 남지 않는다', async () => {
