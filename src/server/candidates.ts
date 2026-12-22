@@ -3,6 +3,7 @@ import type { CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { hoursOn } from '../lib/hours'
 import { straightKm } from '../lib/travel'
+import type { Place } from '../generated/prisma/client'
 import { db } from './db'
 
 export type Candidate = CoursePlace & { taste: Taste; address: string }
@@ -16,6 +17,27 @@ function tasteOf({ typeId, categoryCode }: { typeId: number; categoryCode: strin
   return typeId === 38 ? 'shopping' : 'culture'
 }
 
+function toCandidate(place: Place): Candidate {
+  // 정보가 바뀐 뒤 상세를 다시 받지 못했으면 옛 영업시간을 믿지 않는다.
+  const fresh = place.detailModifiedTime === place.modifiedTime
+  return {
+    id: place.contentId,
+    title: place.title,
+    address: place.address,
+    lat: place.lat,
+    lng: place.lng,
+    taste: tasteOf(place),
+    hoursText: fresh ? place.hoursText : null,
+    restText: fresh ? place.restText : null,
+  }
+}
+
+/** 적힌 순서대로 돌려준다. 사라진 곳은 뺀다. */
+export async function findPlaces(contentIds: string[]): Promise<Candidate[]> {
+  const places = await db.place.findMany({ where: { contentId: { in: contentIds }, gone: false } })
+  return places.sort((a, b) => contentIds.indexOf(a.contentId) - contentIds.indexOf(b.contentId)).map(toCandidate)
+}
+
 /** 그날 그 시간에 갈 수 있는 곳을 취향마다 섞어서 고른다. */
 export async function findCandidates(request: CourseRequest, random: () => number = Math.random): Promise<Candidate[]> {
   const area = AREAS.find(({ id }) => id === request.areaId)!
@@ -24,18 +46,7 @@ export async function findCandidates(request: CourseRequest, random: () => numbe
   const open = places
     .filter((place) => straightKm(area, place) <= RADIUS_KM)
     .map((place) => {
-      // 정보가 바뀐 뒤 상세를 다시 받지 못했으면 옛 영업시간을 믿지 않는다.
-      const fresh = place.detailModifiedTime === place.modifiedTime
-      const candidate: Candidate = {
-        id: place.contentId,
-        title: place.title,
-        address: place.address,
-        lat: place.lat,
-        lng: place.lng,
-        taste: tasteOf(place),
-        hoursText: fresh ? place.hoursText : null,
-        restText: fresh ? place.restText : null,
-      }
+      const candidate = toCandidate(place)
       return { candidate, hours: hoursOn(candidate.hoursText, candidate.restText, request.date), order: random() }
     })
     .filter(({ hours }) => !hours || hours.sessions.some(({ start, end }) => start < request.end && end > request.start))

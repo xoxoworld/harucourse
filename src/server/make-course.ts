@@ -1,0 +1,45 @@
+import { createHmac } from 'node:crypto'
+import type { CourseRequest } from '../lib/course-request'
+import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
+import { findCandidates, findPlaces } from './candidates'
+import type { AskAi } from './gemini'
+import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
+import { takeUsage } from './usage'
+
+export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
+type Options = { ask: AskAi | null; ip: string; now: Date; salt: string; dailyLimit: number }
+
+const PER_PERSON = 5
+const SAMPLE_STAY = 60
+
+class DailyLimitError extends Error {}
+
+async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
+  const places = (await findPlaces(SAMPLE_PLACE_IDS[request.areaId])).filter(({ taste }) => request.tastes.includes(taste))
+  const { stops } = arrange(request, places, places.map((_, i) => ({ number: i + 1, stayMinutes: SAMPLE_STAY, reason: '' })))
+  // 예시에서 빠진 곳은 사용자가 고른 곳이 아니므로 알리지 않는다.
+  return { source: 'sample', notice: `${reason} 예시 코스를 보여 드립니다.`, stops, dropped: [] }
+}
+
+export async function makeCourse(request: CourseRequest, { ask, ip, now, salt, dailyLimit }: Options): Promise<CourseResult> {
+  const unavailable = '지금은 AI로 만들 수 없어'
+  if (!ask) return sampleCourse(request, unavailable)
+
+  const candidates = await findCandidates(request)
+  if (candidates.length < MIN_STOPS) return sampleCourse(request, '조건에 맞는 곳이 적어')
+
+  const person = createHmac('sha256', salt).update(ip).digest('hex')
+  if (!(await takeUsage(person, PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
+
+  const countedAsk: AskAi = async (prompt) => {
+    if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')
+    return ask(prompt)
+  }
+  try {
+    return { source: 'ai', notice: null, ...(await planCourse(request, candidates, countedAsk)) }
+  } catch (error) {
+    if (error instanceof DailyLimitError) return sampleCourse(request, '오늘 준비된 AI 사용량이 모두 찼습니다.')
+    console.error('코스 만들기 실패:', error instanceof Error ? error.message : error)
+    return sampleCourse(request, unavailable)
+  }
+}

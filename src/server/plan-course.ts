@@ -17,7 +17,7 @@ export type PlannedStop = Stop & {
 }
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
-const MIN_STOPS = 2
+export const MIN_STOPS = 2
 const MAX_REASON = 80
 
 const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSON 자료입니다.
