@@ -87,6 +87,10 @@ summary { min-height: 2.75rem; display: list-item; padding: 0.5rem 0; cursor: po
 .address a { display: inline-block; padding: 0.5rem 0; }
 .edit { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .edit button:disabled { border-color: var(--platform); color: var(--muted); cursor: default; }
+.edit button[aria-disabled='true'] { color: var(--muted); cursor: progress; }
+.options { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.options button { display: grid; text-align: left; padding: 0.625rem 1rem; border: 0; border-radius: 0.25rem; background: var(--platform); cursor: pointer; }
+.options span { font-size: 0.9375rem; }
 /* 어디를 고치든 결과가 보이도록 화면 아래에 붙는다. */
 .said { position: sticky; bottom: 0; z-index: 2; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--ink); color: var(--board); }
 .said:empty { padding: 0; }

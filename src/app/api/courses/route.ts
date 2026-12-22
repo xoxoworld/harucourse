@@ -1,6 +1,7 @@
 import { parseCourseRequest } from '../../../lib/course-request'
 import { createGemini } from '../../../server/gemini'
 import { makeCourse } from '../../../server/make-course'
+import { clientIp } from '../../../server/usage'
 
 // Gemini를 최대 두 번, 25초씩 기다린다. 바쁘다는 답을 받고 다른 모델에 묻는 시간도 더한다.
 export const maxDuration = 90
@@ -16,8 +17,7 @@ export async function POST(request: Request) {
       // 비교 결과는 docs/stage1b-result.md에 있다.
       ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium') : null,
       backup: GEMINI_API_KEY ? createGemini(GEMINI_API_KEY, 'gemini-3.5-flash-lite') : undefined,
-      // Vercel이 이 헤더를 직접 채우므로 이용자가 바꿀 수 없다.
-      ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? '',
+      ip: clientIp(request),
       now,
       salt: USAGE_SALT ?? '',
       dailyLimit: Number(DAILY_AI_LIMIT || 400),

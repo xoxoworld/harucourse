@@ -29,7 +29,7 @@ export function dateRange(now: Date) {
 const time = z.number('시각을 골라 주세요').int('시각은 30분 단위로 골라 주세요').min(FIRST_START, '시각은 10시부터 고를 수 있습니다')
   .max(LAST_END, '시각은 24시까지 고를 수 있습니다').multipleOf(TIME_STEP, '시각은 30분 단위로 골라 주세요')
 
-const schema = (now: Date) => {
+const schema = (now: Date, started: boolean) => {
   const { first, last } = dateRange(now)
   return z
     .object({
@@ -44,11 +44,16 @@ const schema = (now: Date) => {
     .refine(({ start, end }) => end - start >= MIN_LENGTH && end - start <= MAX_LENGTH, '시각은 3시간에서 12시간 사이로 골라 주세요')
     .refine(({ date, start }) => {
       const seoul = seoulTime(now)
-      return date !== first || start >= seoul.getUTCHours() * 60 + seoul.getUTCMinutes()
+      return started || date !== first || start >= seoul.getUTCHours() * 60 + seoul.getUTCMinutes()
     }, '이미 지난 시각입니다. 시작 시각을 늦춰 주세요')
 }
 
-export function parseCourseRequest(input: unknown, now: Date): { ok: true; value: CourseRequest } | { ok: false; message: string } {
-  const result = schema(now).safeParse(input)
+/** started: 이미 만든 코스를 고치는 중이라 시작 시각이 지났어도 된다. */
+export function parseCourseRequest(
+  input: unknown,
+  now: Date,
+  { started = false } = {},
+): { ok: true; value: CourseRequest } | { ok: false; message: string } {
+  const result = schema(now, started).safeParse(input)
   return result.success ? { ok: true, value: result.data } : { ok: false, message: result.error.issues[0].message }
 }

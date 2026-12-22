@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { toEditPlace, type EditPlace } from '../src/lib/edit-course'
 import type { CourseResult } from '../src/server/make-course'
 import type { PlannedStop } from '../src/server/plan-course'
 import { fakeMap } from './fake-map'
@@ -54,4 +55,40 @@ test('옮기면 문 닫은 시각이 되는 곳은 옮기지 않고 이유를 �
   await expect(said(page)).toHaveText('제주국수에 갈 수 없습니다. 그 시각에 영업하지 않습니다.')
   await expect(items.nth(0)).toContainText('제주국수')
   await expect(items.nth(0)).toContainText('12:00')
+})
+
+const found: EditPlace = { ...toEditPlace(course.stops[1]), placeId: '9', title: '새 카페', lat: 37.5482, restText: null, stayMinutes: 60 }
+
+test('한 곳만 다른 곳으로 바꾼다', async ({ page }) => {
+  const items = await open(page)
+  let sent: unknown
+  await page.route('**/api/courses/alternatives', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: { places: [found] } }) })
+  await page.getByRole('button', { name: '성수연방 바꾸기' }).click()
+  const option = page.getByRole('group', { name: '성수연방 대신 갈 곳' }).getByRole('button')
+  await expect(option).toContainText('새 카페')
+  await expect(option).toContainText('휴무일 미확인')
+  await expect(option).toContainText('약 8분')
+  expect(sent).toMatchObject({ start: 720, index: 1, places: [{ placeId: '1', stayMinutes: 60 }, { placeId: '2', stayMinutes: 60 }, { placeId: '3', stayMinutes: 60 }] })
+  await option.click()
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(1)).toContainText('새 카페')
+  await expect(items.nth(1)).toContainText('13:08')
+  await expect(items.nth(0)).toContainText('제주국수')
+  await expect(page.getByRole('button', { name: '새 카페 바꾸기' })).toBeFocused()
+  await expect(option).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('바꿀 곳이 없거나 실패하면 이유를 말하고 코스는 그대로다', async ({ page }) => {
+  const items = await open(page)
+  const press = async (answer: Parameters<Route['fulfill']>[0] | null, text: string) => {
+    await page.route('**/api/courses/alternatives', (route) => (answer ? route.fulfill(answer) : route.abort()))
+    await page.getByRole('button', { name: '성수연방 바꾸기' }).click()
+    await expect(said(page)).toHaveText(text)
+    await expect(items.nth(1)).toContainText('성수연방')
+    await page.unroute('**/api/courses/alternatives')
+  }
+  await press({ json: { places: [] } }, '이 자리에 맞는 다른 곳이 없습니다.')
+  await press({ status: 429, json: { message: '오늘 다른 곳을 찾을 수 있는 횟수를 모두 썼습니다.' } }, '오늘 다른 곳을 찾을 수 있는 횟수를 모두 썼습니다.')
+  await press(null, '연결을 확인하고 다시 눌러 주세요.')
 })

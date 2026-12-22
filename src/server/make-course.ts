@@ -1,10 +1,9 @@
-import { createHmac } from 'node:crypto'
 import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import { findCandidates, findPlaces } from './candidates'
 import { BusyError, type AskAi } from './gemini'
 import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
-import { takeUsage } from './usage'
+import { personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
 /** backup은 ask가 바쁠 때 묻는 모델 */
@@ -31,8 +30,7 @@ export async function makeCourse(request: CourseRequest, { ask, backup, ip, now,
   const unavailable = '지금은 AI로 만들 수 없어'
   if (!ask) return sampleCourse(request, unavailable)
 
-  const person = createHmac('sha256', salt).update(ip).digest('hex')
-  if (!(await takeUsage(person, PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
+  if (!(await takeUsage(personKey(ip, salt), PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
 
   // 장소를 모두 읽으므로 한도를 확인한 뒤에 부른다.
   const candidates = await findCandidates(request)

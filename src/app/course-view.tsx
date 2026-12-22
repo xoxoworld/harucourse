@@ -7,6 +7,7 @@ import type { Problem } from '../lib/course'
 import { TASTE_NAMES, type CourseRequest } from '../lib/course-request'
 import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
+import type { Travel } from '../lib/travel'
 import type { CourseResult } from '../server/make-course'
 import { CourseMap } from './course-map'
 
@@ -15,6 +16,8 @@ const DROPPED: Partial<Record<Problem['reason'], string>> = {
   'too-late': '시간이 모자라 뺀 곳',
   'bad-stay': '머무는 시간이 맞지 않아 뺀 곳',
 }
+
+const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
 
 type Props = { request: CourseRequest; course: CourseResult; onBack: () => void }
 
@@ -29,6 +32,11 @@ export function CourseView({ request, course, onBack }: Props) {
   const items = useRef<(HTMLLIElement | null)[]>([])
   useEffect(() => heading.current?.focus(), [])
 
+  const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
+  const [pending, setPending] = useState(false)
+  // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
+  const busy = useRef(false)
+
   /** 갈 수 있을 때만 바꾼다. */
   function apply(places: EditPlace[], done: string) {
     const result = reschedule({ date: request.date, start, end: request.end }, places)
@@ -38,16 +46,64 @@ export function CourseView({ request, course, onBack }: Props) {
       if (result.ok) {
         setStops(result.stops)
         setSelected(null)
+        setOptions(null)
       }
     })
     return result.ok
   }
 
   function moveStop(index: number, by: -1 | 1) {
+    if (busy.current) return
     if (!apply(move(stops.map(toEditPlace), index, by), `${index + by + 1}번으로 옮김: ${stops[index].title}`)) return
     const [earlier, later] = items.current[index + by]!.querySelectorAll<HTMLButtonElement>('.move')
     const [same, other] = by < 0 ? [earlier, later] : [later, earlier]
     ;(same.disabled ? other : same).focus()
+  }
+
+  async function ask<T>(path: string, body: object, waiting: string): Promise<T | null> {
+    if (busy.current) return null
+    busy.current = true
+    setPending(true)
+    setSaid(waiting)
+    try {
+      const response = await fetch(path, { method: 'POST', body: JSON.stringify({ request, ...body }) })
+      const answer = await response.json()
+      setSaid(response.ok ? '' : answer.message)
+      return response.ok ? answer : null
+    } catch {
+      setSaid('연결을 확인하고 다시 눌러 주세요.')
+      return null
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  async function findOthers(index: number) {
+    if (busy.current) return
+    if (options?.index === index) return setOptions(null)
+    setOptions(null)
+    const places = stops.map(toEditPlace)
+    const found = await ask<{ places: EditPlace[] }>('/api/courses/alternatives', {
+      start, index, places: places.map(({ placeId, stayMinutes }) => ({ placeId, stayMinutes })),
+    }, '다른 곳을 찾고 있습니다.')
+    if (!found) return
+    if (found.places.length) setOptions({ index, places: found.places })
+    else setSaid('이 자리에 맞는 다른 곳이 없습니다.')
+  }
+
+  function swap(index: number, place: EditPlace) {
+    if (!busy.current && apply(stops.map(toEditPlace).with(index, place), `${index + 1}번을 바꿈: ${place.title}`)) {
+      items.current[index]!.querySelector<HTMLButtonElement>('.swap')!.focus()
+    }
+  }
+
+  /** 그 자리에 넣었을 때의 영업 표시와 이동 시간 */
+  function preview(index: number, place: EditPlace) {
+    const result = reschedule({ date: request.date, start, end: request.end }, stops.map(toEditPlace).with(index, place))
+    if (!result.ok) return null
+    const { travel, ...stop } = result.stops[index]
+    return [hoursLabel(stop), travel && `앞 장소에서 ${travelText(travel)}`].filter(Boolean).join(', ')
   }
 
   const area = AREAS.find(({ id }) => id === request.areaId)!
@@ -77,7 +133,7 @@ export function CourseView({ request, course, onBack }: Props) {
               <li key={stop.placeId} ref={(el) => { items.current[i] = el }} className="stop" data-selected={selected === i}>
                 {stop.travel && (
                   <a className="leg" href={kakaoRouteUrl(stops[i - 1], stop, stop.travel.mode)} target="_blank" rel="noopener">
-                    {stop.travel.mode === 'walk' ? '걸어서' : '대중교통으로'} 약 {stop.travel.minutes}분, 길찾기
+                    {travelText(stop.travel)}, 길찾기
                   </a>
                 )}
                 <button type="button" className="node" aria-pressed={selected === i} aria-label={`${i + 1}번 ${stop.title}`} onClick={() => setSelected(i)}>
@@ -102,9 +158,19 @@ export function CourseView({ request, course, onBack }: Props) {
                     {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기`}>카카오맵에서 보기</a>
                   </p>
                   <p className="edit">
-                    <button type="button" className="move" disabled={i === 0} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
-                    <button type="button" className="move" disabled={i === stops.length - 1} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
+                    <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
+                    <button type="button" className="move" disabled={i === stops.length - 1} aria-disabled={pending} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
+                    <button type="button" className="swap" aria-disabled={pending} aria-expanded={options?.index === i} aria-label={`${stop.title} 바꾸기`} onClick={() => findOthers(i)}>바꾸기</button>
                   </p>
+                  {options?.index === i && (
+                    <div role="group" aria-label={`${stop.title} 대신 갈 곳`} className="options">
+                      {options.places.map((place) => (
+                        <button key={place.placeId} type="button" onClick={() => swap(i, place)}>
+                          <strong>{place.title}</strong> <span>{preview(i, place)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </li>
             ))}
