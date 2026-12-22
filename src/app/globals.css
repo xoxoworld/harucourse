@@ -58,7 +58,7 @@ legend { padding: 0; }
 .make[aria-disabled='true'] { background: var(--muted); cursor: progress; }
 
 .result-head { display: grid; gap: 0.5rem; padding: 2rem 0 1rem; justify-items: start; }
-.back { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
+.back, .edit button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
 .notice { background: var(--platform); padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0.25rem; }
 
 /* 지도는 위에 붙어 있고 일정이 아래로 지나간다. */
@@ -85,5 +85,10 @@ summary { min-height: 2.75rem; display: list-item; padding: 0.5rem 0; cursor: po
 .source { white-space: pre-line; font-size: 0.9375rem; }
 .address { font-size: 0.9375rem; color: var(--muted); }
 .address a { display: inline-block; padding: 0.5rem 0; }
+.edit { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.edit button:disabled { border-color: var(--platform); color: var(--muted); cursor: default; }
+/* 어디를 고치든 결과가 보이도록 화면 아래에 붙는다. */
+.said { position: sticky; bottom: 0; z-index: 2; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--ink); color: var(--board); }
+.said:empty { padding: 0; }
 
 .footer { padding-block: 1.5rem 2.5rem; font-size: 0.875rem; color: var(--muted); }

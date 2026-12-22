@@ -1,10 +1,12 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { AREAS } from '../lib/areas'
 import type { Problem } from '../lib/course'
 import { TASTE_NAMES, type CourseRequest } from '../lib/course-request'
-import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from '../lib/course-text'
+import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from '../lib/course-text'
+import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import type { CourseResult } from '../server/make-course'
 import { CourseMap } from './course-map'
 
@@ -17,11 +19,36 @@ const DROPPED: Partial<Record<Problem['reason'], string>> = {
 type Props = { request: CourseRequest; course: CourseResult; onBack: () => void }
 
 export function CourseView({ request, course, onBack }: Props) {
-  const { stops, dropped, notice } = course
+  const { dropped, notice } = course
+  const [stops, setStops] = useState(course.stops)
+  // 고칠 때마다 첫 장소의 시작이 늦어지지 않게, 받은 코스의 시작 시각을 기준으로 삼는다.
+  const start = course.stops[0]?.start ?? request.start
+  const [said, setSaid] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const items = useRef<(HTMLLIElement | null)[]>([])
   useEffect(() => heading.current?.focus(), [])
+
+  /** 갈 수 있을 때만 바꾼다. */
+  function apply(places: EditPlace[], done: string) {
+    const result = reschedule({ date: request.date, start, end: request.end }, places)
+    // 바뀐 자리의 버튼으로 초점을 옮길 수 있게 바로 그린다.
+    flushSync(() => {
+      setSaid(result.ok ? done : cannotVisit(result.title, result.reason))
+      if (result.ok) {
+        setStops(result.stops)
+        setSelected(null)
+      }
+    })
+    return result.ok
+  }
+
+  function moveStop(index: number, by: -1 | 1) {
+    if (!apply(move(stops.map(toEditPlace), index, by), `${index + by + 1}번으로 옮김: ${stops[index].title}`)) return
+    const [earlier, later] = items.current[index + by]!.querySelectorAll<HTMLButtonElement>('.move')
+    const [same, other] = by < 0 ? [earlier, later] : [later, earlier]
+    ;(same.disabled ? other : same).focus()
+  }
 
   const area = AREAS.find(({ id }) => id === request.areaId)!
   const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(request.date))
@@ -74,6 +101,10 @@ export function CourseView({ request, course, onBack }: Props) {
                   <p className="address">
                     {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기`}>카카오맵에서 보기</a>
                   </p>
+                  <p className="edit">
+                    <button type="button" className="move" disabled={i === 0} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
+                    <button type="button" className="move" disabled={i === stops.length - 1} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
+                  </p>
                 </div>
               </li>
             ))}
@@ -85,6 +116,7 @@ export function CourseView({ request, course, onBack }: Props) {
         const titles = dropped.filter((place) => place.reason === reason).map(({ title }) => title)
         return <Fragment key={reason}>{titles.length > 0 && <p className="notice">{label}: {titles.join(', ')}</p>}</Fragment>
       })}
+      <p className="said" role="status">{said}</p>
     </article>
   )
 }

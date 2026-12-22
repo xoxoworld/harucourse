@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { CourseResult } from '../src/server/make-course'
+import { FAKE_SDK, fakeMap } from './fake-map'
 
 const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
 const course: CourseResult = {
@@ -13,19 +14,8 @@ const course: CourseResult = {
   dropped: [{ title: '뚝섬미술관', reason: 'closed' }],
 }
 
-/** 카카오맵 SDK 중 우리가 쓰는 부분만 흉내 낸다. */
-const FAKE_SDK = `
-  class LatLng { constructor(lat, lng) { this.lat = lat; this.lng = lng } }
-  window.kakao = { maps: {
-    load: (ready) => ready(), LatLng,
-    LatLngBounds: class { extend() {} },
-    Map: class { constructor(el) { this.el = el } setBounds() {} panTo() {} relayout() {} },
-    Polyline: class { setMap() {} },
-    CustomOverlay: class { constructor({ content, map }) { map.el.append(content) } setMap() {} },
-  } }`
 
 const blockMap = (page: Page) => page.route('**://dapi.kakao.com/**', (route) => route.abort())
-const fakeMap = (page: Page) => page.route('**://dapi.kakao.com/**', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
 const makeButton = (page: Page) => page.getByRole('button', { name: '코스 만들기' })
 
 test('조건을 고르면 일정과 안내가 시각순으로 보인다', async ({ page }) => {

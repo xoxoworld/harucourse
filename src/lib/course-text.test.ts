@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from './course-text'
+import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from './course-text'
 
 test('시각', () => {
   expect([0, 725, 1440, 1500].map(clock)).toEqual(['00:00', '12:05', '24:00', '다음날 01:00'])
@@ -21,4 +21,9 @@ test('모르는 것을 확인된 것처럼 말하지 않는다', () => {
   expect(hoursLabel({ hours: 'open', restKnown: false })).toBe('휴무일 미확인')
   expect(hoursLabel({ hours: 'unknown', restKnown: false })).toBe('영업시간 미확인')
   expect(hoursLabel({ hours: 'unknown', restKnown: true })).toBe('영업시간 미확인')
+})
+
+test('갈 수 없는 이유를 말한다', () => {
+  expect(cannotVisit('성수연방', 'closed')).toBe('성수연방에 갈 수 없습니다. 그 시각에 영업하지 않습니다.')
+  expect(cannotVisit('성수연방', 'too-late')).toBe('성수연방에 갈 수 없습니다. 끝나는 시각을 넘깁니다.')
 })
