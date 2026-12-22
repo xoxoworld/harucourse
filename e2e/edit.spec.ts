@@ -159,3 +159,17 @@ test('다시 짜는 중에 조건으로 돌아가면 늦게 온 답을 버린다
   await expect(items.nth(0)).toContainText('제주국수')
   await expect(items).toHaveCount(3)
 })
+
+test('고치는 버튼은 한 줄이고, 옮긴 뒤 초점이 간 버튼은 지도와 알림에 가리지 않는다', async ({ page }) => {
+  await open(page)
+  const tops = await page.locator('.edit').first().getByRole('button').evaluateAll((buttons) => buttons.map((el) => el.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+  for (const name of ['제주국수 뒤로', '제주국수 뒤로', '제주국수 앞으로', '제주국수 앞으로']) {
+    await page.getByRole('button', { name }).click()
+    const shown = () => page.evaluate(() => {
+      const { left, top, bottom } = document.activeElement!.getBoundingClientRect()
+      return [top + 2, bottom - 2].every((y) => document.elementFromPoint(left + 10, y) === document.activeElement)
+    })
+    await expect.poll(shown).toBe(true)
+  }
+})
