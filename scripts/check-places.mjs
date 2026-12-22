@@ -25,13 +25,18 @@ export function parseItems(text) {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error(`JSON이 아닌 응답: ${plain(text).slice(0, 200) || '빈 응답'}`)
+    throw new Error(`JSON이 아닌 응답: ${plain(text) || '빈 응답'}`)
   }
   const { header, body } = data?.response ?? {}
   if (header?.resultCode !== '0000' || !body) {
-    throw new Error(`API 오류: ${JSON.stringify(header ?? data).slice(0, 200)}`)
+    throw new Error(`API 오류: ${JSON.stringify(header ?? data)}`)
   }
-  return { total: Number(body.totalCount), items: [body.items?.item ?? []].flat() }
+  const total = Number(body.totalCount)
+  const items = [body.items?.item ?? []].flat()
+  if (!Number.isInteger(total) || (total > 0 && !items.length)) {
+    throw new Error(`개수가 맞지 않는 응답: totalCount ${body.totalCount}, 항목 ${items.length}`)
+  }
+  return { total, items }
 }
 
 function hoursText(typeId, intro) {
@@ -46,6 +51,11 @@ export function judge({ food, others, checked, withHours }) {
   return food >= 10 && others >= 10 && checked > 0 && withHours / checked >= 0.5
 }
 
+// 오류 응답이 키를 되돌려 보낼 수 있다. 자르기 전에 가려야 일부도 남지 않는다.
+export function mask(message, key) {
+  return message.replaceAll(key, '[키]').replaceAll(encodeURIComponent(key), '[키]').slice(0, 300)
+}
+
 async function call(operation, params) {
   const query = new URLSearchParams({
     serviceKey: process.env.TOUR_API_KEY,
@@ -56,7 +66,7 @@ async function call(operation, params) {
   })
   const response = await fetch(`${API}${operation}?${query}`, { signal: AbortSignal.timeout(10_000) })
   const text = await response.text()
-  if (!response.ok) throw new Error(`${operation}: HTTP ${response.status} ${plain(text).slice(0, 200)}`)
+  if (!response.ok) throw new Error(`${operation}: HTTP ${response.status} ${plain(text)}`)
   return parseItems(text)
 }
 
@@ -67,11 +77,15 @@ async function checkArea({ name, mapX, mapY }) {
       mapX, mapY, radius: 1000, numOfRows: 100, contentTypeId: type.id,
     })
     const places = []
+    const fields = new Set()
     for (const item of items.slice(0, SAMPLE)) {
       const intro = await call('detailIntro2', { contentId: item.contentid, contentTypeId: type.id })
-      places.push({ title: plain(item.title), hours: hoursText(type.id, intro.items[0] ?? {}) })
+      const detail = intro.items[0] ?? {}
+      Object.keys(detail).forEach((field) => fields.add(field))
+      places.push({ title: plain(item.title), hours: hoursText(type.id, detail) })
     }
-    groups.push({ type, total, places })
+    const unchecked = items.slice(SAMPLE).map((item) => plain(item.title))
+    groups.push({ type, total, places, unchecked, fields: [...fields] })
     console.log(`${name} ${type.name}: ${total}곳`)
   }
   const food = groups.find((group) => group.type.id === 39).total
@@ -82,27 +96,38 @@ async function checkArea({ name, mapX, mapY }) {
     checked: sampled.length,
     withHours: sampled.filter((place) => place.hours).length,
   }
-  return { name, groups, passed: judge(counts) }
+  return { name, groups, counts, passed: judge(counts) }
 }
 
-function report(areas) {
+export function report(areas) {
   const passed = areas.filter((area) => area.passed).length
+  const noHours = areas.flatMap(({ name, groups }) =>
+    groups
+      .filter(({ places }) => places.length && !places.some((place) => place.hours))
+      .map(({ type, fields }) => `- ${name} ${type.name}: ${fields.join(', ') || '상세 정보 없음'}`))
+  const verdict = noHours.length
+    ? '판정 보류: 영업시간이 0%인 분류의 필드 이름부터 확인'
+    : `숫자 기준 ${passed >= 2 ? 'A (TourAPI만)' : 'B (직접 등록 추가)'}, 이름 목록을 보고 확정`
   const lines = [
     '# 0단계: 장소 데이터 확인 결과', '',
     `실행: ${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })} · 출처: 한국관광공사 TourAPI · 역 반경 1km · 영업시간은 분류마다 앞의 ${SAMPLE}곳까지 확인`, '',
-    `**통과한 동네: ${passed}/${areas.length} → ${passed >= 2 ? 'A (TourAPI만)' : 'B (직접 등록 추가)'}**`, '',
-    '| 동네 | 분류 | 장소 수 | 영업시간 있음 / 확인 | 동네 통과 |', '|---|---|---|---|---|',
+    `**통과한 동네 ${passed}/${areas.length} → ${verdict}**`, '',
+    '| 동네 | 음식점 (10 이상) | 그 외 (10 이상) | 영업시간 있음 (50% 이상) | 결과 |', '|---|---|---|---|---|',
+    ...areas.map(({ name, counts: { food, others, checked, withHours }, passed }) =>
+      `| ${name} | ${food} | ${others} | ${withHours} / ${checked} (${checked ? Math.floor((withHours / checked) * 100) : 0}%) | ${passed ? '통과' : '미달'} |`),
+    '', '| 동네 | 분류 | 장소 수 | 영업시간 있음 / 확인 |', '|---|---|---|---|',
   ]
-  for (const area of areas) {
-    for (const { type, total, places } of area.groups) {
-      const withHours = places.filter((place) => place.hours).length
-      lines.push(`| ${area.name} | ${type.name} | ${total} | ${withHours} / ${places.length} | ${area.passed ? '통과' : '미달'} |`)
+  for (const { name, groups } of areas) {
+    for (const { type, total, places } of groups) {
+      lines.push(`| ${name} | ${type.name} | ${total} | ${places.filter((place) => place.hours).length} / ${places.length} |`)
     }
   }
-  for (const area of areas) {
-    for (const { type, places } of area.groups) {
-      lines.push('', `## ${area.name} · ${type.name}`, '')
-      lines.push(...(places.length ? places.map((place) => `- ${place.title}: ${place.hours || '영업시간 없음'}`) : ['없음']))
+  if (noHours.length) lines.push('', '## 영업시간이 0%인 분류의 응답 필드', '', ...noHours)
+  for (const { name, groups } of areas) {
+    for (const { type, total, places, unchecked } of groups) {
+      lines.push('', `## ${name} · ${type.name} (${total}곳 중 ${places.length + unchecked.length}곳)`, '')
+      lines.push(...places.map((place) => `- ${place.title}: ${place.hours || '영업시간 없음'}`))
+      lines.push(...unchecked.map((title) => `- ${title}: 영업시간 확인 안 함`))
     }
   }
   return lines.join('\n') + '\n'
@@ -121,9 +146,7 @@ async function main() {
     await writeFile(OUTPUT, report(areas))
     console.log('docs/stage0-place-data.md에 저장했습니다')
   } catch (error) {
-    // 오류 응답이 키를 되돌려 보낼 수 있어 가린다.
-    const message = [key, encodeURIComponent(key)].reduce((text, secret) => text.replaceAll(secret, '[키]'), error.message)
-    console.error(`멈췄습니다. ${message}`)
+    console.error(`멈췄습니다. ${mask(error.message, key)}`)
     process.exitCode = 1
   }
 }
