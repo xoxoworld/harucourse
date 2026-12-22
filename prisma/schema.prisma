@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// TourAPI에서 가져온 장소. 영업시간과 휴무일은 원문 그대로 둔다.
+model Place {
+  contentId          String   @id @map("content_id")
+  /// 39 음식점, 38 쇼핑, 14 문화시설, 12 관광지
+  typeId             Int      @map("type_id")
+  title              String
+  address            String
+  lat                Float
+  lng                Float
+  categoryCode       String   @map("category_code")
+  imageUrl           String?  @map("image_url")
+  /// 공공누리 유형: Type1 또는 Type3
+  imageLicense       String?  @map("image_license")
+  hoursText          String?  @map("hours_text")
+  restText           String?  @map("rest_text")
+  modifiedTime       String   @map("modified_time")
+  /// 상세를 받은 시점의 modifiedTime. 다르면 상세를 다시 받는다.
+  detailModifiedTime String?  @map("detail_modified_time")
+  lastSeenAt         DateTime @map("last_seen_at") @db.Timestamptz
+  gone               Boolean  @default(false)
+
+  @@index([lat, lng])
+  @@map("places")
+}
