@@ -14,9 +14,12 @@
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
     "places:import": "tsx --env-file=.env --env-file=.env.local scripts/import-places.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:e2e": "playwright test",
+    "places:publish": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy && tsx --env-file=.env.neon scripts/publish-places.mts"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "next": "^16.5.3",
@@ -25,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

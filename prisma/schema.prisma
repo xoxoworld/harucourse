@@ -31,3 +31,13 @@ model Place {
   @@index([lat, lng])
   @@map("places")
 }
+
+/// 하루 사용량. day는 태평양 시각 날짜, key는 'ai' 또는 IP의 HMAC이다.
+model Usage {
+  day   String
+  key   String
+  count Int
+
+  @@id([day, key])
+  @@map("usage")
+}

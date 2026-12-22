@@ -1,8 +1,13 @@
 # 하루코스
 
-서울에서 쇼핑, 맛집, 문화시설을 하루에 묶어 다니는 코스를 짜는 앱입니다. 만드는 중입니다.
+동네, 날짜, 시간, 취향을 고르면 서울 하루 코스를 지도와 일정으로 짜 주는 앱입니다.
+
+AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각과 이동 시간, 그날 영업하는지는 코드가 계산하고, 갈 수 없는 곳은 뺍니다. 모르는 영업시간은 "미확인"이라고 보여 줍니다. AI를 쓸 수 없으면 미리 정한 예시 코스를 같은 검사를 거쳐 보여 줍니다.
+
+- 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도)
 - 장소 정보 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행
@@ -10,7 +15,7 @@
 Node 24와 Docker가 필요합니다.
 
 1. `docker compose up -d --wait`
-2. `.env.example`을 보고 `.env`(`DATABASE_URL`)와 `.env.local`(`TOUR_API_KEY`)을 만듭니다.
+2. `.env.example`을 보고 `.env`(`DATABASE_URL`)와 `.env.local`(나머지)을 만듭니다. `GEMINI_API_KEY`가 없으면 예시 코스만 나오고, 카카오 키가 없으면 지도 없이 일정만 나옵니다.
 3. `npm install`
 4. `npx prisma migrate deploy`
 5. `npm run places:import` (TourAPI 하루 한도에 걸리면 다음 날 다시 실행하면 이어서 받습니다)
@@ -18,4 +23,13 @@ Node 24와 Docker가 필요합니다.
 
 ## 검사
 
-`npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:int`(DB 필요), `npm run build`
+`npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:int`(DB 필요), `npm run build`, `npm run test:e2e`
+
+## 배포
+
+Vercel(함수 지역은 `vercel.json`의 싱가포르)과 Neon(같은 싱가포르)을 씁니다.
+
+- 첫 빌드 전에 Vercel 환경 변수를 넣습니다. `NEXT_PUBLIC_KAKAO_MAP_KEY`는 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
+- Vercel의 `DATABASE_URL`에는 Neon의 pooled 주소를, 마이그레이션에는 direct 주소를 씁니다.
+- `.env.neon`에 `DATABASE_URL`(direct 주소)을 적고 `npm run places:publish`를 실행하면 표를 만들고 로컬의 장소를 옮깁니다.
+- `TOUR_API_KEY`는 장소를 가져올 때만 쓰므로 Vercel에 넣지 않습니다.
