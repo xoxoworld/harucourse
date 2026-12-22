@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test'
+import { signIn } from '../test/setup/auth'
+import { course, open, said } from './course-fixture'
+
+const id = '0b8f7c1e-4a55-4c1b-9d7e-2f6f0c0a1b2c'
+const save = (page: Page) => page.locator('.save').getByRole('button')
+
+async function fakeSave(page: Page, status = 200, json: object = { id }) {
+  const sent: { id?: string; places: { placeId: string }[] }[] = []
+  await page.route('**/api/saved', async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ status, json }) })
+  return sent
+}
+/** 구글 대신 바로 돌아온다. */
+async function fakeGoogle(page: Page, result: 'done' | 'failed', before = async () => {}) {
+  await page.route('**/api/auth/sign-in/social', async (route) => {
+    const body = route.request().postDataJSON()
+    await before()
+    await route.fulfill({ json: { url: `http://localhost:3100${result === 'done' ? body.callbackURL : `${body.errorCallbackURL}&error=access_denied`}`, redirect: true } })
+  })
+}
+
+test('한 번만 저장하고, 고친 뒤에는 같은 코스를 바꾼다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  const sent = await fakeSave(page)
+  await open(page)
+  await expect(save(page)).toHaveText('이 코스 저장')
+  await save(page).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await expect(page.getByRole('link', { name: '내 코스에서 보기' })).toHaveAttribute('href', `/courses/${id}`)
+  await expect(save(page)).toHaveCount(0)
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await expect(save(page)).toHaveText('바뀐 코스 저장')
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  expect(sent).toHaveLength(2)
+  expect(sent[0].id).toBeUndefined()
+  expect(sent[1]).toMatchObject({ id, start: 720 })
+  expect(sent[1].places.map(({ placeId }) => placeId)).toEqual(['2', '1', '3'])
+  expect(Object.keys(sent[1].places[0]).toSorted()).toEqual(['placeId', 'stayMinutes'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('로그인하고 돌아오면 고친 순서 그대로 한 번만 저장된다', async ({ page, context }) => {
+  const sent = await fakeSave(page)
+  await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
+  const items = await open(page)
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await expect(save(page)).toHaveText('로그인하고 저장')
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(page).toHaveURL('/')
+  expect(sent.map(({ places }) => places.map(({ placeId }) => placeId))).toEqual([['2', '1', '3']])
+  await page.reload()
+  await expect(page.getByRole('button', { name: '코스 만들기' })).toBeVisible()
+  expect(sent).toHaveLength(1)
+})
+
+test('구글에서 취소하거나 뒤로 와도 코스가 남고 저장하지 않는다', async ({ page }) => {
+  const sent = await fakeSave(page)
+  await fakeGoogle(page, 'failed')
+  const items = await open(page)
+  await save(page).click()
+  await expect(said(page)).toHaveText('로그인하지 않아 저장하지 않았습니다.')
+  await expect(items).toHaveCount(3)
+  await expect(page).toHaveURL('/')
+
+  await page.unroute('**/api/auth/sign-in/social')
+  await page.route('**/api/auth/sign-in/social', (route) => route.fulfill({ json: { url: 'https://accounts.google.com/x', redirect: true } }))
+  await page.route('https://accounts.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '구글' }))
+  await save(page).click()
+  await expect(page).toHaveURL(/accounts\.google\.com/)
+  await page.goBack()
+  await expect(items).toHaveCount(3)
+  expect(sent).toHaveLength(0)
+})
+
+test('그사이 로그아웃됐으면 다시 로그인하게 하고, 지운 코스는 새로 저장한다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  const items = await open(page)
+  await fakeSave(page)
+  await save(page).click()
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await page.unroute('**/api/saved')
+  await fakeSave(page, 404, { message: '저장한 코스를 찾지 못했습니다.' })
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장한 코스를 찾지 못했습니다.')
+  await expect(save(page)).toHaveText('이 코스 저장')
+  await page.unroute('**/api/saved')
+  await fakeSave(page, 401, { message: '로그인이 필요합니다.' })
+  await save(page).click()
+  await expect(said(page)).toHaveText('로그인이 필요합니다.')
+  await expect(save(page)).toHaveText('로그인하고 저장')
+  await expect(items).toHaveCount(3)
+})
+
+test('저장하는 중에는 고칠 수 없고, 앱 안의 브라우저에서는 구글로 가지 않는다', async ({ page, context, browser }) => {
+  await context.addCookies((await signIn()).cookies)
+  const items = await open(page)
+  await page.route('**/api/saved', () => {})
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장하고 있습니다.')
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click({ force: true })
+  await expect(items.nth(0)).toContainText('제주국수')
+
+  const inApp = await browser.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile Safari/537.36 KAKAOTALK 11.2.0' })
+  const inAppItems = await open(inApp, course)
+  await save(inApp).click()
+  await expect(said(inApp)).toContainText('다른 브라우저로 열어 주세요')
+  await expect(inAppItems).toHaveCount(3)
+  await inApp.close()
+})

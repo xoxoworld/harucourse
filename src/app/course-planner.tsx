@@ -1,19 +1,30 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { takeDraft, type Draft } from '../lib/course-draft'
 import type { CourseRequest } from '../lib/course-request'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
 import { CourseView } from './course-view'
+import type { Account } from './save-course'
 
-export function CoursePlanner({ first, last }: { first: string; last: string }) {
-  const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult } | null>(null)
+export function CoursePlanner({ first, last, account }: { first: string; last: string; account: Promise<Account> }) {
+  const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: { start: number; saving: boolean } } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
   const formHeading = useRef<HTMLHeadingElement>(null)
+
+  // 로그인하러 다녀왔으면 고치던 코스를 다시 편다. 구글에서 뒤로 왔을 때는 주소에 표시가 없다.
+  useEffect(() => {
+    const login = new URLSearchParams(window.location.search).get('login')
+    if (login) window.history.replaceState(null, '', '/')
+    const draft: Draft | null = takeDraft(() => window.sessionStorage, Date.now())
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장소는 화면이 뜬 뒤에만 읽을 수 있다
+    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, saving: login === 'done' } })
+  }, [])
 
   async function make(request: CourseRequest) {
     if (busy.current) return
@@ -46,7 +57,7 @@ export function CoursePlanner({ first, last }: { first: string; last: string }) 
       <div hidden={!!made}>
         <CourseForm headingRef={formHeading} first={first} last={last} pending={pending} error={error} onMake={make} />
       </div>
-      {made && <CourseView {...made} onBack={back} />}
+      {made && <CourseView {...made} account={account} onBack={back} />}
     </>
   )
 }

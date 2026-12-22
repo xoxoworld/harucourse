@@ -1,16 +1,19 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AREAS } from '../lib/areas'
+import { signInWithGoogle } from '../lib/auth-client'
 import type { Problem } from '../lib/course'
 import { TASTE_NAMES, type CourseRequest } from '../lib/course-request'
+import { keepDraft, takeDraft } from '../lib/course-draft'
 import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import type { Travel } from '../lib/travel'
 import type { CourseResult } from '../server/make-course'
-import type { PlannedCourse } from '../server/plan-course'
+import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
+import { SaveCourse, type Account } from './save-course'
 
 const DROPPED: Partial<Record<Problem['reason'], string>> = {
   closed: '영업시간이 맞지 않아 뺀 곳',
@@ -26,16 +29,25 @@ function focusOn(button: HTMLButtonElement) {
   button.scrollIntoView({ block: 'nearest' })
 }
 
-type Props = { request: CourseRequest; course: CourseResult; onBack: () => void }
+const NOT_SIGNED_IN = '로그인하지 않아 저장하지 않았습니다.'
 
-export function CourseView({ request, course: first, onBack }: Props) {
+type Props = {
+  request: CourseRequest
+  course: CourseResult
+  account: Promise<Account>
+  /** 로그인하러 다녀온 코스. saving이면 바로 저장한다. */
+  resumed?: { start: number; saving: boolean }
+  onBack: () => void
+}
+
+export function CourseView({ request, course: first, account, resumed, onBack }: Props) {
   // 다시 짜면 새로 받은 코스로 바뀐다.
   const [course, setCourse] = useState<Omit<CourseResult, 'source'>>(first)
   const { dropped, notice } = course
   const [stops, setStops] = useState(course.stops)
   // 고칠 때마다 첫 장소의 시작이 늦어지지 않게, 받은 코스의 시작 시각을 기준으로 삼는다.
-  const start = course.stops[0]?.start ?? request.start
-  const [said, setSaid] = useState('')
+  const [start, setStart] = useState(resumed?.start ?? first.stops[0]?.start ?? request.start)
+  const [said, setSaid] = useState(resumed && !resumed.saving ? NOT_SIGNED_IN : '')
   const [selected, setSelected] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const items = useRef<(HTMLLIElement | null)[]>([])
@@ -44,6 +56,8 @@ export function CourseView({ request, course: first, onBack }: Props) {
   const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
   const [pinned, setPinned] = useState<string[]>([])
   const [pending, setPending] = useState(false)
+  const [saved, setSaved] = useState<{ id: string; stops: PlannedStop[] } | null>(null)
+  const [signedOut, setSignedOut] = useState(false)
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
 
@@ -70,7 +84,7 @@ export function CourseView({ request, course: first, onBack }: Props) {
     focusOn(same.disabled ? other : same)
   }
 
-  async function ask<T>(path: string, body: object, waiting: string): Promise<T | null> {
+  async function ask<T>(path: string, body: object, waiting: string, onFail?: (status: number) => void): Promise<T | null> {
     if (busy.current) return null
     busy.current = true
     setPending(true)
@@ -79,6 +93,7 @@ export function CourseView({ request, course: first, onBack }: Props) {
       const response = await fetch(path, { method: 'POST', body: JSON.stringify({ request, ...body }) })
       const answer = await response.json()
       setSaid(response.ok ? '' : answer.message)
+      if (!response.ok) onFail?.(response.status)
       return response.ok ? answer : null
     } catch {
       setSaid('연결을 확인하고 다시 눌러 주세요.')
@@ -126,10 +141,39 @@ export function CourseView({ request, course: first, onBack }: Props) {
     if (!made) return
     setCourse({ ...made, notice: null })
     setStops(made.stops)
+    setStart(made.stops[0].start)
     setSelected(null)
     setOptions(null)
     setSaid('다시 짰습니다.')
     heading.current?.focus()
+  }
+
+  async function save() {
+    const kept = await ask<{ id: string }>('/api/saved', {
+      id: saved?.id, start, places: stops.map(toEditPlace).map(({ placeId, stayMinutes }) => ({ placeId, stayMinutes })),
+    }, '저장하고 있습니다.', (status) => {
+      if (status === 401) setSignedOut(true)
+      if (status === 404) setSaved(null)
+    })
+    if (!kept) return
+    setSaved({ id: kept.id, stops })
+    setSaid('저장했습니다.')
+  }
+
+  const resume = useEffectEvent(() => { if (resumed?.saving) save() })
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 로그인하고 돌아온 화면이 뜨면 바로 저장한다
+  useEffect(() => resume(), [])
+
+  async function signInAndSave() {
+    if (busy.current) return
+    const storage = () => window.sessionStorage
+    if (!keepDraft(storage, { request, start, course: { ...first, ...course, stops } }, Date.now())) {
+      return setSaid('이 브라우저에서는 로그인한 뒤 코스를 다시 만들어야 합니다.')
+    }
+    const failed = await signInWithGoogle('/?login=done', '/?login=failed')
+    if (!failed) return
+    takeDraft(storage, Date.now())
+    setSaid(failed)
   }
 
   /** 그 자리에 넣었을 때의 영업 표시와 이동 시간 */
@@ -219,6 +263,15 @@ export function CourseView({ request, course: first, onBack }: Props) {
             </p>
           </div>
         </>
+      )}
+
+      {stops.length > 0 && (
+        <Suspense>
+          <SaveCourse
+            account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={saved?.stops !== stops} pending={pending}
+            onSave={save} onSignIn={signInAndSave}
+          />
+        </Suspense>
       )}
 
       {Object.entries(DROPPED).map(([reason, label]) => {
