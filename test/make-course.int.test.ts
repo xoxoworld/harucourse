@@ -104,6 +104,15 @@ test('첫 모델이 늦으면 다음 모델에 묻고, 다음 모델도 늦으�
   expect(backup).toHaveBeenCalledTimes(1)
 })
 
+test('한 번 늦은 첫 모델은 다시 물을 때 건너뛴다', async () => {
+  const first = vi.fn<AskAi>(async () => { throw new SlowError('시간 초과') })
+  const backup = vi.fn<AskAi>(good).mockImplementationOnce(async () => [{ number: 1, stayMinutes: 60, reason: '' }, { number: 99, stayMinutes: 60, reason: '' }])
+  const course = await makeCourse(request, { ask: first, backup, ip: '', now, salt: 'salt', dailyLimit: 50, retryMs: 0 })
+  expect(course.source).toBe('ai')
+  expect(backup).toHaveBeenCalledTimes(2)
+  expect(first).toHaveBeenCalledTimes(1)
+})
+
 test('바쁜 것이 아닌 실패는 다음 모델에 묻지 않는다', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const backup = vi.fn(good)

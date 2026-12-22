@@ -80,6 +80,9 @@ function inputFor(request: CourseRequest, candidates: Candidate[]) {
 
 const safeReason = (reason: string) => (/http|</i.test(reason) ? '' : reason.trim().slice(0, MAX_REASON))
 
+/** 고정한 곳만 남으면 다시 짠 것이 아니라 지금 코스를 줄인 것이다. */
+const nothingNew = (stops: Stop[], keep: KeptPlace[]) => keep.length > 0 && stops.length <= keep.length
+
 /** 고른 번호를 일정으로 바꾸고, 화면에 필요한 정보를 붙인다. */
 export function arrange(request: CourseRequest, candidates: Candidate[], suggestions: Suggestion[], keep: KeptPlace[] = []) {
   const idOf = (number: number) => candidates[number - 1]?.id ?? `번호 ${number}`
@@ -109,6 +112,7 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   for (const { placeId } of missing) {
     feedback.push({ number: candidates.findIndex(({ id }) => id === placeId) + 1, problem: '고정한 곳이 빠졌습니다' })
   }
+  if (nothingNew(stops, keep)) feedback.push({ problem: '고정하지 않은 곳을 하나 이상 넣습니다' })
   const last = stops.at(-1)
   const idle = last ? request.end - last.end : 0
   if (last && idle > MAX_IDLE && stops.length < MAX_STOPS) {
@@ -137,6 +141,7 @@ export async function planCourse(request: CourseRequest, candidates: Candidate[]
     }
   }
   if (best.missing) throw new Error('고정한 곳을 지키는 일정을 짜지 못했습니다')
+  if (nothingNew(best.stops, keep)) throw new Error('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
   if (best.stops.length < MIN_STOPS) throw new Error(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
   return { stops: best.stops, dropped: best.dropped }
 }

@@ -68,3 +68,12 @@ test('정한 시간 안에 답이 없으면 늦은 것으로 알린다', async (
   const error = await createGemini(KEY, 'gemini-test', 50)({ system: '', input: '{}' }).catch((e) => e)
   expect(error).toBeInstanceOf(SlowError)
 })
+
+test('답을 보내다 멈춰도 늦은 것으로 알린다', async () => {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const signal = init?.signal ?? (input as Request).signal
+    const body = new ReadableStream({ start: (stream) => signal.addEventListener('abort', () => stream.error(signal.reason)) })
+    return new Response(body, { headers: { 'content-type': 'application/json' } })
+  })
+  expect(await createGemini(KEY, 'gemini-test', 50)({ system: '', input: '{}' }).catch((e) => e)).toBeInstanceOf(SlowError)
+})

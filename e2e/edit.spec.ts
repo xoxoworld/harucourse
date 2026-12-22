@@ -173,3 +173,31 @@ test('고치는 버튼은 한 줄이고, 옮긴 뒤 초점이 간 버튼은 지�
     await expect.poll(shown).toBe(true)
   }
 })
+
+test('다시 짜기를 시작하면 펼친 후보를 닫는다', async ({ page }) => {
+  await open(page)
+  await page.route('**/api/courses/alternatives', (route) => route.fulfill({ json: { places: [found] } }))
+  await page.route('**/api/courses/remake', () => {})
+  await page.getByRole('button', { name: '성수연방 바꾸기' }).click()
+  await expect(page.getByRole('group', { name: '성수연방 대신 갈 곳' })).toBeVisible()
+  await page.getByRole('button', { name: '모두 다시 짜기' }).click()
+  await expect(said(page)).toContainText('다시 짜고 있습니다')
+  await expect(page.getByRole('group', { name: '성수연방 대신 갈 곳' })).toHaveCount(0)
+})
+
+test('Tab으로 옮겨 다녀도 초점이 지도와 알림에 가리지 않는다', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click()
+  const covered: string[] = []
+  for (const key of [...Array(12).fill('Tab'), ...Array(26).fill('Shift+Tab')]) {
+    await page.keyboard.press(key)
+    const hidden = await page.evaluate(() => {
+      const el = document.activeElement!
+      if (!el.closest('.stops, .remake')) return ''
+      const { left, top, bottom } = el.getBoundingClientRect()
+      return [top + 4, bottom - 4].every((y) => el.contains(document.elementFromPoint(left + 12, y))) ? '' : el.getAttribute('aria-label') ?? el.textContent
+    })
+    if (hidden) covered.push(`${key} ${hidden}`)
+  }
+  expect(covered).toEqual([])
+})

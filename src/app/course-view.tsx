@@ -116,12 +116,13 @@ export function CourseView({ request, course: first, onBack }: Props) {
 
   const allPinned = pinned.length === stops.length
   async function remake() {
-    if (allPinned) return
+    if (busy.current || allPinned) return
+    setOptions(null)
     const kept = stops.filter(({ placeId }) => pinned.includes(placeId))
     const made = await ask<PlannedCourse>('/api/courses/remake', {
       keep: kept.map(({ placeId, start, end }) => ({ placeId, stayMinutes: end - start })),
       avoid: stops.filter((stop) => !kept.includes(stop)).map(({ placeId }) => placeId),
-    }, '다시 짜고 있습니다. 1분까지 걸릴 수 있습니다.')
+    }, '다시 짜고 있습니다. 1분 넘게 걸릴 수도 있습니다.')
     if (!made) return
     setCourse({ ...made, notice: null })
     setStops(made.stops)

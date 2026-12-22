@@ -65,12 +65,15 @@ async function planWithAi(
     if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')
     return model(prompt)
   }
+  let firstIsSlow = false
   const countedAsk: AskAi = async (prompt) => {
     // 바쁘다는 답은 금방 오고 금방 풀린다. 다른 모델에 묻고, 그것도 바쁘면 잠시 뒤 한 번만 더 묻는다.
-    for (const model of backup ? [ask, backup] : [ask]) {
+    for (const model of backup ? (firstIsSlow ? [backup] : [ask, backup]) : [ask]) {
       try {
         return await counted(model)(prompt)
       } catch (error) {
+        // 다시 물을 때 또 기다리면 함수 제한 시간을 넘길 수 있다.
+        if (error instanceof SlowError && model === ask) firstIsSlow = true
         // 다음 모델까지 늦으면 이미 오래 기다렸으므로 그만둔다.
         const passOn = error instanceof BusyError || (error instanceof SlowError && backup && model !== backup)
         if (!passOn) throw error

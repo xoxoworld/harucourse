@@ -54,7 +54,7 @@ export function createGemini(apiKey: string, model: string, timeout = TIMEOUT_MS
       const message = error instanceof Error ? error.message : String(error)
       const status = error instanceof Error && 'status' in error ? error.status : null
       // SDK가 시간 초과 오류의 클래스를 내보내지 않아 글로 구분한다.
-      const Kind = status === 429 || status === 503 ? BusyError : /timed out/i.test(message) ? SlowError : Error
+      const Kind = status === 429 || status === 503 ? BusyError : /timed out|due to timeout/i.test(message) ? SlowError : Error
       throw new Kind(`Gemini 호출 실패: ${message.replaceAll(apiKey, '[키]').slice(0, 300)}`)
     }
     try {

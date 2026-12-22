@@ -117,3 +117,12 @@ test('끝까지 고정한 곳이 빠지면 오류다', async () => {
   await expect(planCourse(request, candidates, answers([pick(1), pick(3)], [pick(1), pick(3)]), keep)).rejects.toThrow('고정한 곳')
   await expect(planCourse(request, candidates, answers([pick(1), pick(3)], new Error('실패')), keep)).rejects.toThrow('고정한 곳')
 })
+
+test('고정한 곳만 남은 답은 다시 묻고, 끝까지 새 곳이 없으면 오류다', async () => {
+  const both = [{ placeId: 'a', stayMinutes: 60 }, { placeId: 'b', stayMinutes: 60 }]
+  const ask = answers([pick(1), pick(2)], [pick(1), pick(2), pick(3)])
+  expect((await planCourse(request, candidates, ask, both)).stops).toHaveLength(3)
+  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ problem: '고정하지 않은 곳을 하나 이상 넣습니다' })
+  // 새로 고른 곳이 그 시각에 닫혀 있다
+  await expect(planCourse(request, candidates, answers([pick(1), pick(2), pick(4)], [pick(1), pick(2), pick(4)]), both)).rejects.toThrow('새로 갈 곳')
+})

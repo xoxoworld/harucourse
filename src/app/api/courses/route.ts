@@ -1,7 +1,7 @@
 import { parseCourseRequest } from '../../../lib/course-request'
 import { aiOptions, makeCourse } from '../../../server/make-course'
 
-// Gemini를 최대 두 번, 25초씩 기다린다. 바쁘다는 답을 받고 다른 모델에 묻는 시간도 더한다.
+// 가장 길면 첫 모델 12초, 다음 모델 25초씩 두 번이다. 바쁘다는 답을 받고 다시 묻는 시간도 더한다.
 export const maxDuration = 90
 
 export async function POST(request: Request) {
