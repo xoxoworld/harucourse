@@ -44,15 +44,16 @@ model Usage {
 
 /// 아래 네 표는 Better Auth가 쓴다. 토큰, 사진, IP, 브라우저 정보 칸은 라이브러리 모양에 맞춘 것이고 늘 비워 둔다.
 model User {
-  id            String    @id
+  id            String        @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false) @map("email_verified")
+  email         String        @unique
+  emailVerified Boolean       @default(false) @map("email_verified")
   image         String?
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
   sessions      Session[]
   accounts      Account[]
+  courses       SavedCourse[]
 
   @@map("users")
 }
@@ -103,4 +104,23 @@ model Verification {
 
   @@index([identifier])
   @@map("verifications")
+}
+
+/// 저장한 코스. stops는 저장할 때 서버가 계산한 PlannedStop[]이고, 나중에 다시 계산하지 않는다.
+model SavedCourse {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  areaId    String   @map("area_id")
+  date      String
+  start     Int      @map("start_minute")
+  end       Int      @map("end_minute")
+  stops     Json
+  /// 있으면 주소를 아는 누구나 본다.
+  shareId   String?  @unique @map("share_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([userId, updatedAt])
+  @@map("saved_courses")
 }

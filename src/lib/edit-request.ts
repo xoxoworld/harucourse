@@ -24,12 +24,20 @@ const alternatives = z
   .object({ start: z.number().int(), places: places.min(1), index: z.number().int().min(0) })
   .refine(({ places, index }) => index < places.length && distinct(places.map(({ placeId }) => placeId)))
 
-export function parseAlternatives(input: unknown, now: Date) {
-  const parsed = parseEdit(alternatives, input, now)
+function parseFrom<T extends { start: number }>(schema: z.ZodType<T>, input: unknown, now: Date) {
+  const parsed = parseEdit(schema, input, now)
   if (!parsed.ok) return parsed
   const { start, request } = parsed.value
   return start >= request.start && start < request.end ? parsed : { ok: false as const, message: INVALID }
 }
+
+export const parseAlternatives = (input: unknown, now: Date) => parseFrom(alternatives, input, now)
+
+const save = z
+  .object({ id: z.uuid().optional(), start: z.number().int(), places: places.min(1) })
+  .refine(({ places }) => distinct(places.map(({ placeId }) => placeId)))
+
+export const parseSave = (input: unknown, now: Date) => parseFrom(save, input, now)
 
 const remake = z
   .object({ keep: places, avoid: z.array(placeId).min(1) })
