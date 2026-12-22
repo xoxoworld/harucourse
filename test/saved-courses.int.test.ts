@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DELETE } from '../src/app/api/saved/[id]/route'
+import { DELETE as UNSHARE, PUT as SHARE } from '../src/app/api/saved/[id]/share/route'
 import { POST } from '../src/app/api/saved/route'
 import { db } from '../src/server/db'
-import { deleteCourse, getCourse, listCourses, saveCourse } from '../src/server/saved-courses'
+import { deleteCourse, getCourse, getShared, listCourses, saveCourse, setShared } from '../src/server/saved-courses'
 import { signIn } from './setup/auth'
 
 const row = (contentId: string, title: string, extra: object = {}) => ({
@@ -115,4 +116,46 @@ test('API: 로그인 401, 잘못된 요청 400, 저장 200, 삭제 204, 없는 �
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('공유는 켜야 보이고, 끄면 그 주소는 다시 살아나지 않는다', async () => {
+  const { user } = await signIn('실명')
+  const id = await saved(user.id)
+  const on = await setShared(user.id, id, true)
+  expect(on!.shareId).toMatch(/^[0-9a-f-]{36}$/)
+  expect(await setShared(user.id, id, true)).toEqual(on)
+  const shared = await getShared(on!.shareId!)
+  expect(Object.keys(shared!).toSorted()).toEqual(['areaId', 'date', 'end', 'start', 'stops', 'updatedAt'])
+  expect(JSON.stringify(shared)).not.toMatch(new RegExp(`실명|${user.id}|${id}|${user.email}`))
+
+  expect(await setShared(user.id, id, false)).toEqual({ shareId: null })
+  expect(await getShared(on!.shareId!)).toBeNull()
+  const again = await setShared(user.id, id, true)
+  expect(again!.shareId).not.toBe(on!.shareId)
+  expect(await getShared(on!.shareId!)).toBeNull()
+  expect(await getShared(again!.shareId!)).not.toBeNull()
+  // 공유를 켜고 끈 것은 영업시간을 다시 확인한 것이 아니다.
+  expect((await getCourse(user.id, id))!.updatedAt).toEqual(shared!.updatedAt)
+})
+
+test('동시에 켜도 주소는 하나다', async () => {
+  const { user } = await signIn()
+  const id = await saved(user.id)
+  const results = await Promise.all(Array.from({ length: 5 }, () => setShared(user.id, id, true)))
+  expect(new Set(results.map((result) => result!.shareId)).size).toBe(1)
+})
+
+test('남의 코스는 켜지도 끄지도 못한다', async () => {
+  const [{ user: owner }, { user: other, headers }] = [await signIn(), await signIn()]
+  const id = await saved(owner.id)
+  expect(await setShared(other.id, id, true)).toBeNull()
+  const { shareId } = (await setShared(owner.id, id, true))!
+  expect(await setShared(other.id, id, false)).toBeNull()
+  expect(await getShared(shareId!)).not.toBeNull()
+  expect(await getShared('x')).toBeNull()
+  const context = { params: Promise.resolve({ id }) }
+  const request = (as: Headers) => new Request(`http://localhost/api/saved/${id}/share`, { method: 'PUT', headers: as })
+  expect((await SHARE(request(headers), context)).status).toBe(404)
+  expect((await UNSHARE(request(headers), context)).status).toBe(404)
+  expect((await SHARE(request(new Headers()), context)).status).toBe(401)
 })

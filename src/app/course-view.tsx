@@ -2,26 +2,23 @@
 
 import { Fragment, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { AREAS } from '../lib/areas'
 import { signInWithGoogle } from '../lib/auth-client'
 import type { Problem } from '../lib/course'
-import { TASTE_NAMES, type CourseRequest } from '../lib/course-request'
+import type { CourseRequest } from '../lib/course-request'
 import { keepDraft, takeDraft } from '../lib/course-draft'
-import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl } from '../lib/course-text'
+import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
-import type { Travel } from '../lib/travel'
 import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
+import { StopItem } from './stop-item'
 
 const DROPPED: Partial<Record<Problem['reason'], string>> = {
   closed: '영업시간이 맞지 않아 뺀 곳',
   'too-late': '시간이 모자라 뺀 곳',
   'bad-stay': '머무는 시간이 맞지 않아 뺀 곳',
 }
-
-const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
 
 /** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin이 정한다. */
 function focusOn(button: HTMLButtonElement) {
@@ -184,14 +181,11 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
     return [hoursLabel(stop), travel && `앞 장소에서 ${travelText(travel)}`].filter(Boolean).join(', ')
   }
 
-  const area = AREAS.find(({ id }) => id === request.areaId)!
-  const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(request.date))
-
   return (
     <article>
       <header className="result-head">
-        <h1 ref={heading} tabIndex={-1} className="sign">{area.name} 하루코스</h1>
-        <p>{day}, {clock(request.start)}부터 {clock(request.end)}까지</p>
+        <h1 ref={heading} tabIndex={-1} className="sign">{courseTitle(request.areaId)}</h1>
+        <p>{dayText(request.date)}, {clock(request.start)}부터 {clock(request.end)}까지</p>
         <button type="button" className="back" onClick={onBack}>조건 바꾸기</button>
       </header>
       {notice && <p className="notice">{notice}</p>}
@@ -208,50 +202,26 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
           />
           <ol className="stops" aria-label="일정">
             {stops.map((stop, i) => (
-              <li key={stop.placeId} ref={(el) => { items.current[i] = el }} className="stop" data-selected={selected === i}>
-                {stop.travel && (
-                  <a className="leg" href={kakaoRouteUrl(stops[i - 1], stop, stop.travel.mode)} target="_blank" rel="noopener">
-                    {travelText(stop.travel)}, 길찾기
-                  </a>
+              <StopItem
+                key={stop.placeId} ref={(el) => { items.current[i] = el }}
+                stop={stop} previous={stops[i - 1]} number={i + 1} selected={selected === i} onSelect={() => setSelected(i)}
+              >
+                <p className="edit">
+                  <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
+                  <button type="button" className="move" disabled={i === stops.length - 1} aria-disabled={pending} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
+                  <button type="button" className="pin" aria-disabled={pending} aria-pressed={pinned.includes(stop.placeId)} aria-label={`${stop.title} 고정`} onClick={() => togglePin(stop.placeId)}>고정</button>
+                  {!pinned.includes(stop.placeId) && <button type="button" className="swap" aria-disabled={pending} aria-expanded={options?.index === i} aria-label={`${stop.title} 바꾸기`} onClick={() => findOthers(i)}>바꾸기</button>}
+                </p>
+                {options?.index === i && (
+                  <div role="group" aria-label={`${stop.title} 대신 갈 곳`} className="options">
+                    {options.places.map((place) => (
+                      <button key={place.placeId} type="button" onClick={() => swap(i, place)}>
+                        <strong>{place.title}</strong> <span>{preview(i, place)}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <button type="button" className="node" aria-pressed={selected === i} aria-label={`${i + 1}번 ${stop.title}`} onClick={() => setSelected(i)}>
-                  {i + 1}
-                </button>
-                <div className="stop-body">
-                  <p className="time"><time>{clock(stop.start)}</time>부터 <time>{clock(stop.end)}</time>까지</p>
-                  <h2>{stop.title}</h2>
-                  <p className="facts">
-                    <span>{TASTE_NAMES[stop.taste]}</span>
-                    <span className={stop.hours === 'open' && stop.restKnown ? 'known' : 'unsure'}>{hoursLabel(stop)}</span>
-                  </p>
-                  {stop.reason && <p>{stop.reason}</p>}
-                  {(stop.hoursText || stop.restText) && (
-                    <details>
-                      <summary>영업시간 안내</summary>
-                      {stop.hoursText && <p className="source">{stop.hoursText}</p>}
-                      {stop.restText && <p className="source">휴무일: {stop.restText}</p>}
-                    </details>
-                  )}
-                  <p className="address">
-                    {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기`}>카카오맵에서 보기</a>
-                  </p>
-                  <p className="edit">
-                    <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
-                    <button type="button" className="move" disabled={i === stops.length - 1} aria-disabled={pending} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
-                    <button type="button" className="pin" aria-disabled={pending} aria-pressed={pinned.includes(stop.placeId)} aria-label={`${stop.title} 고정`} onClick={() => togglePin(stop.placeId)}>고정</button>
-                    {!pinned.includes(stop.placeId) && <button type="button" className="swap" aria-disabled={pending} aria-expanded={options?.index === i} aria-label={`${stop.title} 바꾸기`} onClick={() => findOthers(i)}>바꾸기</button>}
-                  </p>
-                  {options?.index === i && (
-                    <div role="group" aria-label={`${stop.title} 대신 갈 곳`} className="options">
-                      {options.places.map((place) => (
-                        <button key={place.placeId} type="button" onClick={() => swap(i, place)}>
-                          <strong>{place.title}</strong> <span>{preview(i, place)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </li>
+              </StopItem>
             ))}
           </ol>
           <div className="remake">

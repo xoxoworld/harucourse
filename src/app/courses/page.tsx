@@ -1,0 +1,40 @@
+import type { Metadata } from 'next'
+import { headers } from 'next/headers'
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { clock, courseTitle, dayText } from '../../lib/course-text'
+import { getUser } from '../../server/auth'
+import { listCourses } from '../../server/saved-courses'
+import { SignInPrompt } from '../sign-in-prompt'
+
+export const metadata: Metadata = { title: '내 코스 | 하루코스' }
+
+async function Courses() {
+  const user = await getUser(await headers())
+  if (!user) return <SignInPrompt />
+  const courses = await listCourses(user.id)
+  if (!courses.length) return <p>저장한 코스가 없습니다.</p>
+  return (
+    <ul className="saved-list">
+      {courses.map(({ id, areaId, date, start, end, stops, shareId }) => (
+        <li key={id}>
+          <Link href={`/courses/${id}`}>
+            <h2>{courseTitle(areaId)}</h2>
+            <span>{dayText(date)}, {clock(start)}부터 {clock(end)}까지{shareId && ', 공유 중'}</span>
+            <span>{stops.map(({ title }) => title).join(', ')}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function CoursesPage() {
+  return (
+    <main className="page">
+      <h1 className="sign">내 코스</h1>
+      <Suspense fallback={<p>불러오는 중입니다.</p>}><Courses /></Suspense>
+      <p><Link href="/">코스 만들기</Link></p>
+    </main>
+  )
+}

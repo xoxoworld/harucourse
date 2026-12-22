@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { cannotVisit } from '../lib/course-text'
 import type { CourseRequest } from '../lib/course-request'
 import { reschedule } from '../lib/edit-course'
@@ -46,3 +47,18 @@ export async function getCourse(userId: string, id: string) {
 }
 
 export const deleteCourse = async (userId: string, id: string) => (await db.savedCourse.deleteMany({ where: { id, userId } })).count > 0
+
+/** 켜져 있으면 주소를 그대로 두고, 껐다 켜면 새로 만든다. updatedAt은 영업시간을 확인한 때라서 건드리지 않는다. */
+export async function setShared(userId: string, id: string, on: boolean): Promise<{ shareId: string | null } | null> {
+  const [row] = await db.$queryRaw<{ shareId: string | null }[]>`
+    UPDATE saved_courses SET share_id = CASE WHEN ${on} THEN COALESCE(share_id, ${randomUUID()}) END
+    WHERE id = ${id} AND user_id = ${userId} RETURNING share_id AS "shareId"`
+  return row ?? null
+}
+
+export async function getShared(shareId: string): Promise<Omit<SavedView, 'id' | 'shareId'> | null> {
+  const course = await db.savedCourse.findUnique({ where: { shareId } })
+  if (!course) return null
+  const { areaId, date, start, end, stops, updatedAt } = toView(course)
+  return { areaId, date, start, end, stops, updatedAt }
+}
