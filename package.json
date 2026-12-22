@@ -15,7 +15,8 @@
     "test:int": "vitest run --project integration",
     "places:import": "tsx --env-file=.env --env-file=.env.local scripts/import-places.ts",
     "postinstall": "prisma generate",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "places:publish": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy && tsx --env-file=.env.neon scripts/publish-places.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

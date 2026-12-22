@@ -31,4 +31,5 @@ Vercel(함수 지역은 `vercel.json`의 싱가포르)과 Neon(같은 싱가포�
 
 - 첫 빌드 전에 Vercel 환경 변수를 넣습니다. `NEXT_PUBLIC_KAKAO_MAP_KEY`는 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
 - Vercel의 `DATABASE_URL`에는 Neon의 pooled 주소를, 마이그레이션에는 direct 주소를 씁니다.
+- `.env.neon`에 `DATABASE_URL`(direct 주소)을 적고 `npm run places:publish`를 실행하면 표를 만들고 로컬의 장소를 옮깁니다.
 - `TOUR_API_KEY`는 장소를 가져올 때만 쓰므로 Vercel에 넣지 않습니다.
