@@ -63,6 +63,14 @@ test('전체 한도는 다시 묻기도 세고, 넘으면 예시 코스', async 
   expect(calls).toBe(3)
 })
 
+test('한도를 넘긴 사람의 요청은 장소 전체를 읽지 않는다', async () => {
+  for (let i = 0; i < 5; i += 1) await make(good)
+  const find = vi.spyOn(db.place, 'findMany')
+  expect((await make(good)).source).toBe('sample')
+  expect(find.mock.calls.every(([query]) => query?.where?.contentId)).toBe(true)
+  find.mockRestore()
+})
+
 test('첫 모델이 바쁘면 다음 모델에 묻고, 둘 다 한도에 센다', async () => {
   const busy = vi.fn<AskAi>(async () => { throw new BusyError('503') })
   const options = { ip: '1.2.3.4', now, salt: 'salt' }
@@ -110,12 +118,12 @@ test('예시 코스도 그날 쉬는 곳을 빼고, 고른 취향만 쓴다', as
   expect(new Set(cafe.stops.map((stop) => stop.taste))).toEqual(new Set(['cafe']))
 })
 
-test('후보가 모자라면 한도를 쓰지 않고 예시 코스', async () => {
+test('후보가 모자라면 AI에 묻지 않고 예시 코스', async () => {
   await db.place.updateMany({ data: { gone: true }, where: { title: { notIn: ['예시1'] } } })
   const ask = vi.fn(good)
   expect(await make(ask)).toMatchObject({ source: 'sample', stops: [] })
   expect(ask).not.toHaveBeenCalled()
-  expect(await db.usage.count()).toBe(0)
+  expect(await db.usage.count({ where: { key: 'ai' } })).toBe(0)
 })
 
 test('예시는 문 여는 시각에 맞춰 늦게 시작한다', async () => {

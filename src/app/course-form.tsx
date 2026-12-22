@@ -1,6 +1,6 @@
 'use client'
 
-import type { SubmitEvent } from 'react'
+import type { RefObject, SubmitEvent } from 'react'
 import { AREAS, type Area } from '../lib/areas'
 import { FIRST_START, LAST_END, MAX_NOTE, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
@@ -9,9 +9,9 @@ const TIMES = Array.from({ length: (LAST_END - FIRST_START) / TIME_STEP + 1 }, (
 /** 서쪽 역부터 */
 const LINE = [...AREAS].sort((a, b) => a.lng - b.lng)
 
-type Props = { first: string; last: string; pending: boolean; error: string; onMake: (request: CourseRequest) => void }
+type Props = { headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; onMake: (request: CourseRequest) => void }
 
-export function CourseForm({ first, last, pending, error, onMake }: Props) {
+export function CourseForm({ headingRef, first, last, pending, error, onMake }: Props) {
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -29,7 +29,7 @@ export function CourseForm({ first, last, pending, error, onMake }: Props) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <h1 className="sign">하루코스</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="sign">하루코스</h1>
       <p className="lead">어느 역에서 하루를 보낼까요? 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
       <fieldset className="line">

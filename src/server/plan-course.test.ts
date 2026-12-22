@@ -21,7 +21,7 @@ test('문제가 없으면 한 번만 묻는다', async () => {
   const ask = answers([pick(1), pick(2)])
   const { stops, dropped } = await planCourse(request, candidates, ask)
   expect(ask).toHaveBeenCalledTimes(1)
-  expect(stops).toMatchObject([{ title: '가게 a', start: 720, reason: '좋아요', taste: 'food', address: '서울' }, { title: '가게 b', start: 780 }])
+  expect(stops).toMatchObject([{ title: '가게 a', restText: '연중무휴', start: 720, reason: '좋아요', taste: 'food', address: '서울' }, { title: '가게 b', start: 780 }])
   expect(dropped).toEqual([])
 })
 

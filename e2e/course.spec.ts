@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { CourseResult } from '../src/server/make-course'
 
-const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', travel: { mode: 'walk', minutes: 8 } } as const
+const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
 const course: CourseResult = {
   source: 'sample',
   notice: '지금은 AI로 만들 수 없어 예시 코스를 보여 드립니다.',
@@ -48,11 +48,14 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   await expect(items.nth(1)).toContainText('약 8분')
   await expect(items.nth(1)).toContainText('휴무일 미확인')
   await expect(items.nth(2)).toContainText('영업시간 미확인')
+  await items.nth(2).getByText('영업시간 안내').click()
+  await expect(items.nth(2).getByText('휴무일: 매주 월요일-수요일')).toBeVisible()
   await expect(page.getByText('영업시간이 맞지 않아 뺀 곳: 뚝섬미술관')).toBeVisible()
   await expect(page.getByText('장소 정보: 한국관광공사 TourAPI')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await expect(page.getByRole('heading', { name: '하루코스' })).toBeFocused()
   await expect(page.getByRole('radio', { name: '홍대' })).toBeChecked()
   await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
 })
@@ -69,6 +72,18 @@ test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
   await list.getByRole('button', { name: '1번 제주국수' }).click()
   await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
   await expect(map.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('지도가 늦게 떠도 먼저 고른 번호가 강조된다', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**://dapi.kakao.com/**', async (route) => { await held; await route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }) })
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  await page.getByRole('list', { name: '일정' }).getByRole('button', { name: '2번 성수연방' }).click()
+  release()
+  await expect(page.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async ({ page }) => {
@@ -113,7 +128,7 @@ test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만�
   await page.getByLabel('끝나는 시각').selectOption('14:00')
   await makeButton(page).click() // 실제 API가 답한다
   const alert = page.locator('form').getByRole('alert')
-  await expect(alert).toHaveText('시각은 3시간에서 12시간 사이로 골라 주세요')
+  await expect(alert).toHaveText('시각은 3시간에서 12시간 사이로 골라 주세요', { timeout: 20_000 }) // 개발 서버가 API를 처음 컴파일한다
   await page.route('**/api/courses', (route) => route.abort())
   await makeButton(page).click()
   await expect(alert).toHaveText('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')

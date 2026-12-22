@@ -46,6 +46,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
   const drawn = useRef<{ map: KakaoMap; positions: LatLng[]; pins: HTMLButtonElement[] } | null>(null)
   const select = useRef(onSelect)
   const [failed, setFailed] = useState(false)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => { select.current = onSelect })
 
@@ -72,6 +73,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
         return pin
       })
       drawn.current = { map, positions, pins }
+      setReady(true)
     }).catch(() => { if (!left) setFailed(true) })
     return () => {
       left = true
@@ -84,7 +86,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
     if (!drawn.current) return
     drawn.current.pins.forEach((pin, i) => pin.setAttribute('aria-pressed', String(i === selected)))
     if (selected !== null) drawn.current.map.panTo(drawn.current.positions[selected])
-  }, [selected])
+  }, [selected, ready])
 
   if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
   return <section aria-label="지도" className="map"><div ref={box} /></section>

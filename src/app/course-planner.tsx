@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { CourseRequest } from '../lib/course-request'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
@@ -12,6 +13,7 @@ export function CoursePlanner({ first, last }: { first: string; last: string }) 
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
+  const formHeading = useRef<HTMLHeadingElement>(null)
 
   async function make(request: CourseRequest) {
     if (busy.current) return
@@ -33,13 +35,18 @@ export function CoursePlanner({ first, last }: { first: string; last: string }) 
     }
   }
 
+  function back() {
+    flushSync(() => setMade(null))
+    formHeading.current?.focus()
+  }
+
   return (
     <>
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
       <div hidden={!!made}>
-        <CourseForm first={first} last={last} pending={pending} error={error} onMake={make} />
+        <CourseForm headingRef={formHeading} first={first} last={last} pending={pending} error={error} onMake={make} />
       </div>
-      {made && <CourseView {...made} onBack={() => setMade(null)} />}
+      {made && <CourseView {...made} onBack={back} />}
     </>
   )
 }

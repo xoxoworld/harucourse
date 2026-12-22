@@ -52,7 +52,8 @@ legend { padding: 0; }
 .hint { font-size: 0.875rem; color: var(--muted); }
 .field + .hint { margin-top: -0.75rem; }
 .error { color: var(--line); font-weight: 600; }
-.error:empty, .hint:empty { display: none; }
+/* 화면 낭독기가 바뀐 글을 읽도록 빈 채로도 남겨 둔다. */
+.error:empty, .hint:empty { margin-top: -1.25rem; }
 .make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
 .make[aria-disabled='true'] { background: var(--muted); cursor: progress; }
 

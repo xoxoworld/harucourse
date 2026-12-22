@@ -31,11 +31,12 @@ export async function makeCourse(request: CourseRequest, { ask, backup, ip, now,
   const unavailable = '지금은 AI로 만들 수 없어'
   if (!ask) return sampleCourse(request, unavailable)
 
-  const candidates = await findCandidates(request)
-  if (candidates.length < MIN_STOPS) return sampleCourse(request, '조건에 맞는 곳이 적어')
-
   const person = createHmac('sha256', salt).update(ip).digest('hex')
   if (!(await takeUsage(person, PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
+
+  // 장소를 모두 읽으므로 한도를 확인한 뒤에 부른다.
+  const candidates = await findCandidates(request)
+  if (candidates.length < MIN_STOPS) return sampleCourse(request, '조건에 맞는 곳이 적어')
 
   const counted = (model: AskAi): AskAi => async (prompt) => {
     if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')

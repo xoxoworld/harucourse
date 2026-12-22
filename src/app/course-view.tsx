@@ -64,10 +64,11 @@ export function CourseView({ request, course, onBack }: Props) {
                     <span className={stop.hours === 'open' && stop.restKnown ? 'known' : 'unsure'}>{hoursLabel(stop)}</span>
                   </p>
                   {stop.reason && <p>{stop.reason}</p>}
-                  {stop.hoursText && (
+                  {(stop.hoursText || stop.restText) && (
                     <details>
                       <summary>영업시간 안내</summary>
-                      <p className="source">{stop.hoursText}</p>
+                      {stop.hoursText && <p className="source">{stop.hoursText}</p>}
+                      {stop.restText && <p className="source">휴무일: {stop.restText}</p>}
                     </details>
                   )}
                   <p className="address">
