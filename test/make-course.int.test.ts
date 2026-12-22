@@ -3,7 +3,7 @@ import { POST } from '../src/app/api/courses/route'
 import type { CourseRequest } from '../src/lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../src/lib/sample-places'
 import { db } from '../src/server/db'
-import { BusyError, type AskAi } from '../src/server/gemini'
+import { BusyError, SlowError, type AskAi } from '../src/server/gemini'
 import { makeCourse } from '../src/server/make-course'
 import { takeUsage } from '../src/server/usage'
 
@@ -92,6 +92,25 @@ test('두 모델이 모두 바쁘면 한도가 큰 다음 모델에 한 번만 �
   const always = vi.fn<AskAi>(busy)
   expect((await makeCourse(request, { ...options, ask: busy, backup: always })).source).toBe('sample')
   expect(always).toHaveBeenCalledTimes(2)
+})
+
+test('첫 모델이 늦으면 다음 모델에 묻고, 다음 모델도 늦으면 더 기다리게 하지 않는다', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const slow: AskAi = async () => { throw new SlowError('시간 초과') }
+  const options = { ip: '1.2.3.4', now, salt: 'salt', dailyLimit: 50, retryMs: 0 }
+  expect((await makeCourse(request, { ...options, ask: slow, backup: good })).source).toBe('ai')
+  const backup = vi.fn(slow)
+  expect((await makeCourse(request, { ...options, ask: slow, backup })).source).toBe('sample')
+  expect(backup).toHaveBeenCalledTimes(1)
+})
+
+test('한 번 늦은 첫 모델은 다시 물을 때 건너뛴다', async () => {
+  const first = vi.fn<AskAi>(async () => { throw new SlowError('시간 초과') })
+  const backup = vi.fn<AskAi>(good).mockImplementationOnce(async () => [{ number: 1, stayMinutes: 60, reason: '' }, { number: 99, stayMinutes: 60, reason: '' }])
+  const course = await makeCourse(request, { ask: first, backup, ip: '', now, salt: 'salt', dailyLimit: 50, retryMs: 0 })
+  expect(course.source).toBe('ai')
+  expect(backup).toHaveBeenCalledTimes(2)
+  expect(first).toHaveBeenCalledTimes(1)
 })
 
 test('바쁜 것이 아닌 실패는 다음 모델에 묻지 않는다', async () => {

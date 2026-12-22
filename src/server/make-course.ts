@@ -1,19 +1,36 @@
-import { createHmac } from 'node:crypto'
 import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
-import { findCandidates, findPlaces } from './candidates'
-import { BusyError, type AskAi } from './gemini'
+import type { KeptPlace } from '../lib/edit-request'
+import { findCandidates, findPlaces, type Candidate } from './candidates'
+import { BusyError, createGemini, SlowError, type AskAi } from './gemini'
 import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
-import { takeUsage } from './usage'
+import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
-/** backup은 ask가 바쁠 때 묻는 모델 */
+/** backup은 ask가 바쁘거나 늦을 때 묻는 모델 */
 type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number }
 
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
 
+/** 첫 모델은 답할 때 4~7초 걸렸다. 그보다 훨씬 늦으면 다음 모델에 묻는다. */
+const FIRST_TIMEOUT_MS = 12_000
+const TOO_FEW = '조건에 맞는 곳이 적어'
+
 class DailyLimitError extends Error {}
+
+export function aiOptions(request: Request, now: Date): Options {
+  const { GEMINI_API_KEY, USAGE_SALT, DAILY_AI_LIMIT } = process.env
+  return {
+    // 비교 결과는 docs/stage1b-result.md에 있다.
+    ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium', FIRST_TIMEOUT_MS) : null,
+    backup: GEMINI_API_KEY ? createGemini(GEMINI_API_KEY, 'gemini-3.5-flash-lite') : undefined,
+    ip: clientIp(request),
+    now,
+    salt: USAGE_SALT ?? '',
+    dailyLimit: Number(DAILY_AI_LIMIT || 400),
+  }
+}
 
 async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
   const places = (await findPlaces(SAMPLE_PLACE_IDS[request.areaId])).filter(({ taste }) => request.tastes.includes(taste))
@@ -27,28 +44,39 @@ async function sampleCourse(request: CourseRequest, reason: string): Promise<Cou
   return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
 
-export async function makeCourse(request: CourseRequest, { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options): Promise<CourseResult> {
+/** 한도 안에서 AI로 짠다. 안 되면 화면에 보여 줄 이유를 돌려준다. findPool은 후보나 이유를 준다. */
+async function planWithAi(
+  request: CourseRequest,
+  { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options,
+  findPool: () => Promise<Candidate[] | string>,
+  keep?: KeptPlace[],
+): Promise<{ course: PlannedCourse } | { reason: string }> {
   const unavailable = '지금은 AI로 만들 수 없어'
-  if (!ask) return sampleCourse(request, unavailable)
+  if (!ask) return { reason: unavailable }
 
-  const person = createHmac('sha256', salt).update(ip).digest('hex')
-  if (!(await takeUsage(person, PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
+  if (!(await takeUsage(personKey(ip, salt), PER_PERSON, now))) return { reason: '오늘 만들 수 있는 횟수를 모두 썼습니다.' }
 
   // 장소를 모두 읽으므로 한도를 확인한 뒤에 부른다.
-  const candidates = await findCandidates(request)
-  if (candidates.length < MIN_STOPS) return sampleCourse(request, '조건에 맞는 곳이 적어')
+  const candidates = await findPool()
+  if (typeof candidates === 'string') return { reason: candidates }
+  if (candidates.length < MIN_STOPS) return { reason: TOO_FEW }
 
   const counted = (model: AskAi): AskAi => async (prompt) => {
     if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')
     return model(prompt)
   }
+  let firstIsSlow = false
   const countedAsk: AskAi = async (prompt) => {
     // 바쁘다는 답은 금방 오고 금방 풀린다. 다른 모델에 묻고, 그것도 바쁘면 잠시 뒤 한 번만 더 묻는다.
-    for (const model of backup ? [ask, backup] : [ask]) {
+    for (const model of backup ? (firstIsSlow ? [backup] : [ask, backup]) : [ask]) {
       try {
         return await counted(model)(prompt)
       } catch (error) {
-        if (!(error instanceof BusyError)) throw error
+        // 다시 물을 때 또 기다리면 함수 제한 시간을 넘길 수 있다.
+        if (error instanceof SlowError && model === ask) firstIsSlow = true
+        // 다음 모델까지 늦으면 이미 오래 기다렸으므로 그만둔다.
+        const passOn = error instanceof BusyError || (error instanceof SlowError && backup && model !== backup)
+        if (!passOn) throw error
       }
     }
     await new Promise((resolve) => setTimeout(resolve, retryMs))
@@ -56,10 +84,31 @@ export async function makeCourse(request: CourseRequest, { ask, backup, ip, now,
     return counted(backup ?? ask)(prompt)
   }
   try {
-    return { source: 'ai', notice: null, ...(await planCourse(request, candidates, countedAsk)) }
+    return { course: await planCourse(request, candidates, countedAsk, keep) }
   } catch (error) {
-    if (error instanceof DailyLimitError) return sampleCourse(request, '오늘 준비된 AI 사용량이 모두 찼습니다.')
+    if (error instanceof DailyLimitError) return { reason: '오늘 준비된 AI 사용량이 모두 찼습니다.' }
     console.error('코스 만들기 실패:', error instanceof Error ? error.message : error)
-    return sampleCourse(request, unavailable)
+    return { reason: unavailable }
   }
+}
+
+export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
+  const result = await planWithAi(request, options, () => findCandidates(request))
+  return 'course' in result ? { source: 'ai', notice: null, ...result.course } : sampleCourse(request, result.reason)
+}
+
+/** 고정한 곳은 두고 나머지를 새로 고른다. 안 되면 예시로 바꾸지 않고 이유만 준다. */
+export async function remakeCourse(
+  { request, keep, avoid }: { request: CourseRequest; keep: KeptPlace[]; avoid: string[] },
+  options: Options,
+): Promise<{ ok: true; course: PlannedCourse } | { ok: false; message: string }> {
+  const keptIds = keep.map(({ placeId }) => placeId)
+  const findPool = async () => {
+    const kept = await findPlaces(keptIds)
+    if (kept.length < keep.length) return '고정한 곳의 정보가 없어져'
+    const others = (await findCandidates(request)).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
+    return others.length ? [...kept, ...others] : TOO_FEW
+  }
+  const result = await planWithAi(request, options, findPool, keep)
+  return 'course' in result ? { ok: true, course: result.course } : { ok: false, message: `${result.reason} 지금 코스를 그대로 둡니다.` }
 }

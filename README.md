@@ -4,10 +4,12 @@
 
 AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각과 이동 시간, 그날 영업하는지는 코드가 계산하고, 갈 수 없는 곳은 뺍니다. 모르는 영업시간은 "미확인"이라고 보여 줍니다. AI를 쓸 수 없으면 미리 정한 예시 코스를 같은 검사를 거쳐 보여 줍니다.
 
+나온 코스는 고칠 수 있습니다. 순서를 바꾸거나 한 곳만 바꾸면 AI 없이 시각을 다시 계산하고, 마음에 드는 곳을 고정하면 나머지만 AI가 다시 짭니다.
+
 - 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
-- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도)
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기)
 - 장소 정보 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행

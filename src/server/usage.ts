@@ -1,4 +1,11 @@
+import { createHmac } from 'node:crypto'
 import { db } from './db'
+
+/** Vercel이 이 헤더를 직접 채우므로 이용자가 바꿀 수 없다. */
+export const clientIp = (request: Request) => request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? ''
+
+/** IP 원문 대신 저장하는 값 */
+export const personKey = (ip: string, salt: string) => createHmac('sha256', salt).update(ip).digest('hex')
 
 /** Gemini 무료 한도가 태평양 시각 자정에 풀리므로 같은 날짜로 센다. */
 const pacificDay = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(now)

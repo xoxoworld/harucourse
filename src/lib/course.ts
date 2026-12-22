@@ -19,7 +19,7 @@ export type Problem = {
 
 const MAX_WAIT = 30
 export const MIN_STAY = 15
-const MAX_STAY = 180
+export const MAX_STAY = 180
 
 /** 고른 순서대로 시각을 매긴다. 갈 수 없는 곳은 빼고 이유를 남긴다. */
 export function buildCourse(

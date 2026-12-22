@@ -32,7 +32,7 @@ model Place {
   @@map("places")
 }
 
-/// 하루 사용량. day는 태평양 시각 날짜, key는 'ai' 또는 IP의 HMAC이다.
+/// 하루 사용량. day는 태평양 시각 날짜, key는 'ai', IP의 HMAC, 'swap:'과 IP의 HMAC 중 하나다.
 model Usage {
   day   String
   key   String
