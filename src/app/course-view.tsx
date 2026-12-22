@@ -20,6 +20,12 @@ const DROPPED: Partial<Record<Problem['reason'], string>> = {
 
 const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
 
+/** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin이 정한다. */
+function focusOn(button: HTMLButtonElement) {
+  button.focus({ preventScroll: true })
+  button.scrollIntoView({ block: 'nearest' })
+}
+
 type Props = { request: CourseRequest; course: CourseResult; onBack: () => void }
 
 export function CourseView({ request, course: first, onBack }: Props) {
@@ -61,7 +67,7 @@ export function CourseView({ request, course: first, onBack }: Props) {
     if (!apply(move(stops.map(toEditPlace), index, by), `${index + by + 1}번으로 옮김: ${stops[index].title}`)) return
     const [earlier, later] = items.current[index + by]!.querySelectorAll<HTMLButtonElement>('.move')
     const [same, other] = by < 0 ? [earlier, later] : [later, earlier]
-    ;(same.disabled ? other : same).focus()
+    focusOn(same.disabled ? other : same)
   }
 
   async function ask<T>(path: string, body: object, waiting: string): Promise<T | null> {
@@ -98,7 +104,7 @@ export function CourseView({ request, course: first, onBack }: Props) {
 
   function swap(index: number, place: EditPlace) {
     if (!busy.current && apply(stops.map(toEditPlace).with(index, place), `${index + 1}번을 바꿈: ${place.title}`)) {
-      items.current[index]!.querySelector<HTMLButtonElement>('.swap')!.focus()
+      focusOn(items.current[index]!.querySelector<HTMLButtonElement>('.swap')!)
     }
   }
 
