@@ -17,7 +17,7 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-main, .footer { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
+main, .footer, .account { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
 p, h1, h2, fieldset, ol { margin: 0; padding: 0; border: 0; min-width: 0; }
 button, input, select { font: inherit; color: inherit; }
 a { color: inherit; text-underline-offset: 0.2em; }
@@ -25,6 +25,17 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
 .sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
+
+.account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1rem; min-height: 3.25rem; padding-top: 0.5rem; font-size: 0.9375rem; }
+.account a, .account button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.account .name { flex: 1; min-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-said { flex-basis: 100%; text-align: right; }
+.page { display: grid; gap: 0.75rem; padding-top: 1rem; padding-bottom: 2.5rem; }
+.page h2 { margin-top: 1rem; font-size: 1.125rem; }
+.page ul { margin: 0; padding-left: 1.25rem; }
+.danger { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.danger p { flex-basis: 100%; }
+.danger button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
 
 .form { display: grid; gap: 1.25rem; padding: 2.5rem 0; }
 .lead { max-width: 26em; }

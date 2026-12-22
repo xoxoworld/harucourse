@@ -2,6 +2,7 @@
   "name": "harucourse",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=24"
   },
@@ -16,12 +17,14 @@
     "places:import": "tsx --env-file=.env --env-file=.env.local scripts/import-places.ts",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
+    "db:deploy": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy",
     "places:publish": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy && tsx --env-file=.env.neon scripts/publish-places.mts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "better-auth": "^1.7.31",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
