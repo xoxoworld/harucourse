@@ -134,7 +134,7 @@ test('공유는 켜야 보이고, 끄면 그 주소는 다시 살아나지 않�
   expect(again!.shareId).not.toBe(on!.shareId)
   expect(await getShared(on!.shareId!)).toBeNull()
   expect(await getShared(again!.shareId!)).not.toBeNull()
-  // 공유를 켜고 끈 것은 영업시간을 다시 확인한 것이 아니다.
+  // 공유를 켜고 끈 것은 다시 저장한 것이 아니다.
   expect((await getCourse(user.id, id))!.updatedAt).toEqual(shared!.updatedAt)
 })
 

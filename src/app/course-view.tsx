@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { signInWithGoogle } from '../lib/auth-client'
 import type { Problem } from '../lib/course'
 import type { CourseRequest } from '../lib/course-request'
-import { keepDraft, takeDraft } from '../lib/course-draft'
+import { openCourse } from '../lib/course-draft'
 import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import type { CourseResult } from '../server/make-course'
@@ -28,12 +28,14 @@ function focusOn(button: HTMLButtonElement) {
 
 const NOT_SIGNED_IN = '로그인하지 않아 저장하지 않았습니다.'
 
+/** 로그인하러 다녀온 코스. login이 done이면 바로 저장한다. 위쪽 버튼으로 로그인했으면 null이다. */
+export type Resumed = { start: number; login: string | null }
+
 type Props = {
   request: CourseRequest
   course: CourseResult
   account: Promise<Account>
-  /** 로그인하러 다녀온 코스. saving이면 바로 저장한다. */
-  resumed?: { start: number; saving: boolean }
+  resumed?: Resumed
   onBack: () => void
 }
 
@@ -44,7 +46,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const [stops, setStops] = useState(course.stops)
   // 고칠 때마다 첫 장소의 시작이 늦어지지 않게, 받은 코스의 시작 시각을 기준으로 삼는다.
   const [start, setStart] = useState(resumed?.start ?? first.stops[0]?.start ?? request.start)
-  const [said, setSaid] = useState(resumed && !resumed.saving ? NOT_SIGNED_IN : '')
+  const [said, setSaid] = useState(resumed?.login === 'failed' ? NOT_SIGNED_IN : '')
   const [selected, setSelected] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const items = useRef<(HTMLLIElement | null)[]>([])
@@ -157,20 +159,24 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
     setSaid('저장했습니다.')
   }
 
-  const resume = useEffectEvent(() => { if (resumed?.saving) save() })
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- 로그인하고 돌아온 화면이 뜨면 바로 저장한다
+  // 다른 화면에 갔다가 뒤로 오면 effect가 다시 돈다. 저장은 처음 한 번만 한다.
+  const mustSave = useRef(resumed?.login === 'done')
+  const resume = useEffectEvent(() => {
+    if (!mustSave.current) return
+    mustSave.current = false
+    save()
+  })
   useEffect(() => resume(), [])
+
+  useEffect(() => {
+    openCourse.current = { request, start, course: { ...first, ...course, stops } }
+    return () => { openCourse.current = null }
+  })
 
   async function signInAndSave() {
     if (busy.current) return
-    const storage = () => window.sessionStorage
-    if (!keepDraft(storage, { request, start, course: { ...first, ...course, stops } }, Date.now())) {
-      return setSaid('이 브라우저에서는 로그인한 뒤 코스를 다시 만들어야 합니다.')
-    }
     const failed = await signInWithGoogle('/?login=done', '/?login=failed')
-    if (!failed) return
-    takeDraft(storage, Date.now())
-    setSaid(failed)
+    if (failed) setSaid(failed)
   }
 
   /** 그 자리에 넣었을 때의 영업 표시와 이동 시간 */

@@ -47,3 +47,14 @@ test('카카오톡 안에서는 구글로 보내지 않고 다른 브라우저�
   await expect(page).toHaveURL('/')
   await page.close()
 })
+
+test('연결이 끊기면 로그아웃과 탈퇴가 안 됐다고 말한다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  await page.route(/\/api\/auth\/(sign-out|delete-user)/, (route) => route.abort())
+  await page.goto('/privacy')
+  await menu(page).getByRole('button', { name: '로그아웃' }).click()
+  await expect(page.getByText('로그아웃하지 못했습니다. 다시 눌러 주세요.')).toBeVisible()
+  await page.getByRole('button', { name: '탈퇴', exact: true }).click()
+  await page.getByRole('button', { name: '모두 지우고 탈퇴' }).click()
+  await expect(page.getByText('탈퇴하지 못했습니다. 잠시 뒤 다시 눌러 주세요.')).toBeVisible()
+})

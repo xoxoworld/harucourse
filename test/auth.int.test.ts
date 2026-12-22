@@ -85,3 +85,10 @@ test.each(Object.keys(authEnv))('%s가 없으면 로그인이 꺼진다', async 
   expect(await getUser(headers)).toBeNull()
   expect((await post('/sign-in/social', { provider: 'google' })).status).toBe(404)
 })
+
+test('쓰지 않는 길로 구글 토큰이나 사진을 넣을 수 없다', async () => {
+  const { cookie } = await login()
+  expect((await post('/link-social', { provider: 'google', callbackURL: '/', scopes: ['https://www.googleapis.com/auth/calendar'] }, cookie)).status).toBe(404)
+  expect((await post('/update-user', { image: 'https://example.com/me.png' }, cookie)).status).toBe(404)
+  expect((await db.user.findUniqueOrThrow({ where: { email } })).image).toBeNull()
+})

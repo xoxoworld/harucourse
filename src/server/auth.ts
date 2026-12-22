@@ -24,6 +24,8 @@ export const authOptions = (env: AuthEnv) =>
     session: { expiresIn: 30 * DAY, disableSessionRefresh: true, freshAge: 0 },
     account: { updateAccountOnSignIn: false },
     user: { deleteUser: { enabled: true } },
+    // 앱이 쓰지 않고, 토큰이나 사진이 저장될 수 있는 길이다.
+    disabledPaths: ['/link-social', '/update-user'],
     // 요청 횟수 제한도 함께 꺼진다. 비밀번호 로그인이 없어 맞혀 볼 것이 없다.
     // disableOriginCheck는 테스트에서만 저절로 켜진다. 테스트도 운영과 같게 막는다.
     advanced: { disableOriginCheck: false, ipAddress: { disableIpTracking: true } },

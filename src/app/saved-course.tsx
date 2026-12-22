@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
-import { checkedText, clock, courseTitle, dayText } from '../lib/course-text'
+import { clock, courseTitle, dayText, savedText } from '../lib/course-text'
 import type { SavedView } from '../server/saved-courses'
 import { CourseMap } from './course-map'
 import { StopItem } from './stop-item'
@@ -17,7 +17,7 @@ export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id'
         <h1 className="sign">{courseTitle(areaId)}</h1>
         <p>{dayText(date)}, {clock(start)}부터 {clock(end)}까지</p>
       </header>
-      <p className="notice">{checkedText(updatedAt)}</p>
+      <p className="notice">{savedText(updatedAt)}</p>
       <CourseMap stops={stops} selected={selected} onSelect={(index) => { setSelected(index); items.current[index]?.scrollIntoView({ block: 'nearest' }) }} />
       <ol className="stops" aria-label="일정">
         {stops.map((stop, i) => (

@@ -20,8 +20,8 @@ export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id 
 
 export const dayText = (date: string) => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date))
 
-export const checkedText = (at: Date) =>
-  `${new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(at)}에 확인한 영업시간입니다. 가기 전에 한 번 더 확인하세요.`
+export const savedText = (at: Date) =>
+  `${new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(at)}에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.`
 
 const WHY: Partial<Record<Problem['reason'], string>> = { closed: ' 그 시각에 영업하지 않습니다.', 'too-late': ' 끝나는 시각을 넘깁니다.' }
 export const cannotVisit = (title: string, reason: Problem['reason']) => `${title}에 갈 수 없습니다.${WHY[reason] ?? ''}`

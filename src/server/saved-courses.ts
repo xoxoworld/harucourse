@@ -48,7 +48,7 @@ export async function getCourse(userId: string, id: string) {
 
 export const deleteCourse = async (userId: string, id: string) => (await db.savedCourse.deleteMany({ where: { id, userId } })).count > 0
 
-/** 켜져 있으면 주소를 그대로 두고, 껐다 켜면 새로 만든다. updatedAt은 영업시간을 확인한 때라서 건드리지 않는다. */
+/** 켜져 있으면 주소를 그대로 두고, 껐다 켜면 새로 만든다. updatedAt은 화면에 저장한 날로 나오므로 건드리지 않는다. */
 export async function setShared(userId: string, id: string, on: boolean): Promise<{ shareId: string | null } | null> {
   const [row] = await db.$queryRaw<{ shareId: string | null }[]>`
     UPDATE saved_courses SET share_id = CASE WHEN ${on} THEN COALESCE(share_id, ${randomUUID()}) END

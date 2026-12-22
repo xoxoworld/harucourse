@@ -110,3 +110,50 @@ test('저장하는 중에는 고칠 수 없고, 앱 안의 브라우저에서는
   await expect(inAppItems).toHaveCount(3)
   await inApp.close()
 })
+
+test('로그인하고 저장한 뒤 고치고, 내 코스에 다녀와도 다시 저장하지 않는다', async ({ page, context }) => {
+  const sent = await fakeSave(page)
+  await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
+  const items = await open(page)
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await page.getByRole('link', { name: '내 코스에서 보기' }).click()
+  await expect(page).toHaveURL(`/courses/${id}`)
+  await expect(page.getByText('저장한 코스를 찾지 못했습니다.')).toBeVisible()
+  await page.goBack()
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(save(page)).toHaveText('바뀐 코스 저장')
+  await page.waitForTimeout(500)
+  expect(sent).toHaveLength(1)
+})
+
+test('위쪽 버튼으로 로그인해도 고치던 코스가 남고, 저장은 누를 때 한다', async ({ page, context }) => {
+  const sent = await fakeSave(page)
+  await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
+  const items = await open(page)
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '구글로 로그인' }).click()
+  await expect(save(page)).toHaveText('이 코스 저장')
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(said(page)).toHaveText('')
+  expect(sent).toHaveLength(0)
+})
+
+test('로그인 요청이 끊기면 이유를 말하고, 코스를 저장소에 남기지 않는다', async ({ page }) => {
+  await page.route('**/api/auth/sign-in/social', (route) => route.abort())
+  const items = await open(page)
+  await save(page).click()
+  await expect(said(page)).toHaveText('지금은 로그인할 수 없습니다. 잠시 뒤 다시 눌러 주세요.')
+  await expect(items).toHaveCount(3)
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+})
+
+test('브라우저가 화면을 그대로 되살리면 맡겨 둔 코스를 버린다', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    sessionStorage.setItem('harucourse:draft', '{}')
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+})

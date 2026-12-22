@@ -6,11 +6,11 @@ import { takeDraft, type Draft } from '../lib/course-draft'
 import type { CourseRequest } from '../lib/course-request'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
-import { CourseView } from './course-view'
+import { CourseView, type Resumed } from './course-view'
 import type { Account } from './save-course'
 
 export function CoursePlanner({ first, last, account }: { first: string; last: string; account: Promise<Account> }) {
-  const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: { start: number; saving: boolean } } | null>(null)
+  const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: Resumed } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
@@ -23,7 +23,14 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     if (login) window.history.replaceState(null, '', '/')
     const draft: Draft | null = takeDraft(() => window.sessionStorage, Date.now())
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장소는 화면이 뜬 뒤에만 읽을 수 있다
-    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, saving: login === 'done' } })
+    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, login } })
+  }, [])
+
+  // 구글에서 뒤로 와 화면이 그대로 살아났으면 맡겨 둔 것은 필요 없다. 두면 나중에 새 코스를 덮는다.
+  useEffect(() => {
+    const drop = (event: PageTransitionEvent) => { if (event.persisted) takeDraft(() => window.sessionStorage, Date.now()) }
+    window.addEventListener('pageshow', drop)
+    return () => window.removeEventListener('pageshow', drop)
   }, [])
 
   async function make(request: CourseRequest) {
