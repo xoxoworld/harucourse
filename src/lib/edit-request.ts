@@ -30,3 +30,9 @@ export function parseAlternatives(input: unknown, now: Date) {
   const { start, request } = parsed.value
   return start >= request.start && start < request.end ? parsed : { ok: false as const, message: INVALID }
 }
+
+const remake = z
+  .object({ keep: places, avoid: z.array(placeId).min(1) })
+  .refine(({ keep, avoid }) => keep.length + avoid.length <= MAX_PLACES && distinct([...keep.map(({ placeId }) => placeId), ...avoid]))
+
+export const parseRemake = (input: unknown, now: Date) => parseEdit(remake, input, now)

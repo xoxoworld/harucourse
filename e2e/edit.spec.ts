@@ -92,3 +92,70 @@ test('바꿀 곳이 없거나 실패하면 이유를 말하고 코스는 그대�
   await press({ status: 429, json: { message: '오늘 다른 곳을 찾을 수 있는 횟수를 모두 썼습니다.' } }, '오늘 다른 곳을 찾을 수 있는 횟수를 모두 썼습니다.')
   await press(null, '연결을 확인하고 다시 눌러 주세요.')
 })
+
+const remade = { dropped: [], stops: [{ ...stop('8', '새 식당', 720), travel: null }, stop('2', '성수연방', 780)] }
+
+test('고정한 곳만 두고 다시 짠다', async ({ page }) => {
+  const items = await open(page, { ...course, source: 'sample', notice: '예시 코스를 보여 드립니다.', dropped: [{ title: '뚝섬미술관', reason: 'closed' }] })
+  let count = 0
+  let sent: unknown
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/courses/remake', async (route) => { count += 1; sent = route.request().postDataJSON(); await held; await route.fulfill({ json: remade }) })
+
+  await expect(page.getByRole('button', { name: '모두 다시 짜기' })).toBeVisible()
+  await expect(page.getByText('하루 5번 중 1번을 씁니다')).toBeVisible()
+  const pin = page.getByRole('button', { name: '성수연방 고정' })
+  await pin.click()
+  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '성수연방 바꾸기' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: '고정한 곳만 두고 다시 짜기' }).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+  await expect(said(page)).toContainText('다시 짜고 있습니다')
+  await expect(page.getByRole('button', { name: '성수연방 뒤로' })).toBeDisabled()
+  await expect(pin).toBeDisabled()
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click({ force: true })
+  await expect(items.nth(1)).toContainText('성수연방')
+  release()
+
+  await expect(items).toHaveCount(2)
+  await expect(items.nth(0)).toContainText('새 식당')
+  await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeFocused()
+  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('예시 코스를 보여 드립니다.')).toHaveCount(0)
+  await expect(page.getByText('뚝섬미술관')).toHaveCount(0)
+  expect(count).toBe(1)
+  expect(sent).toMatchObject({ keep: [{ placeId: '2', stayMinutes: 60 }], avoid: ['1', '3'] })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('모두 고정하면 다시 짤 수 없다고 말하고, 실패하면 코스와 고정이 그대로다', async ({ page }) => {
+  const items = await open(page)
+  await page.route('**/api/courses/remake', (route) => route.fulfill({ status: 409, json: { message: '지금은 AI로 만들 수 없어 지금 코스를 그대로 둡니다.' } }))
+  const pins = page.getByRole('button', { name: /고정$/ })
+  await expect(pins).toHaveCount(3)
+  for (const pin of await pins.all()) await pin.click()
+  await expect(page.getByRole('button', { name: '고정한 곳만 두고 다시 짜기' })).toBeDisabled()
+  await expect(page.getByText('모두 고정했습니다. 바꿀 곳의 고정을 풀어 주세요.')).toBeVisible()
+  await pins.nth(2).click()
+  await page.getByRole('button', { name: '고정한 곳만 두고 다시 짜기' }).click()
+  await expect(said(page)).toHaveText('지금은 AI로 만들 수 없어 지금 코스를 그대로 둡니다.')
+  await expect(items).toHaveCount(3)
+  await expect(pins.nth(0)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('다시 짜는 중에 조건으로 돌아가면 늦게 온 답을 버린다', async ({ page }) => {
+  const items = await open(page)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/courses/remake', async (route) => { await held; await route.fulfill({ json: remade }) })
+  await page.getByRole('button', { name: '모두 다시 짜기' }).click()
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  await expect(items).toHaveCount(3)
+  const answered = page.waitForResponse('**/api/courses/remake')
+  release()
+  await answered
+  await expect(items.nth(0)).toContainText('제주국수')
+  await expect(items).toHaveCount(3)
+})

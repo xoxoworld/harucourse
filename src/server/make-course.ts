@@ -1,9 +1,10 @@
 import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
-import { findCandidates, findPlaces } from './candidates'
-import { BusyError, type AskAi } from './gemini'
+import type { KeptPlace } from '../lib/edit-request'
+import { findCandidates, findPlaces, type Candidate } from './candidates'
+import { BusyError, createGemini, type AskAi } from './gemini'
 import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
-import { personKey, takeUsage } from './usage'
+import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
 /** backup은 ask가 바쁠 때 묻는 모델 */
@@ -12,7 +13,22 @@ type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt:
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
 
+const TOO_FEW = '조건에 맞는 곳이 적어'
+
 class DailyLimitError extends Error {}
+
+export function aiOptions(request: Request, now: Date): Options {
+  const { GEMINI_API_KEY, USAGE_SALT, DAILY_AI_LIMIT } = process.env
+  return {
+    // 비교 결과는 docs/stage1b-result.md에 있다.
+    ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium') : null,
+    backup: GEMINI_API_KEY ? createGemini(GEMINI_API_KEY, 'gemini-3.5-flash-lite') : undefined,
+    ip: clientIp(request),
+    now,
+    salt: USAGE_SALT ?? '',
+    dailyLimit: Number(DAILY_AI_LIMIT || 400),
+  }
+}
 
 async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
   const places = (await findPlaces(SAMPLE_PLACE_IDS[request.areaId])).filter(({ taste }) => request.tastes.includes(taste))
@@ -26,15 +42,22 @@ async function sampleCourse(request: CourseRequest, reason: string): Promise<Cou
   return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
 
-export async function makeCourse(request: CourseRequest, { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options): Promise<CourseResult> {
+/** 한도 안에서 AI로 짠다. 안 되면 화면에 보여 줄 이유를 돌려준다. findPool은 후보나 이유를 준다. */
+async function planWithAi(
+  request: CourseRequest,
+  { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options,
+  findPool: () => Promise<Candidate[] | string>,
+  keep?: KeptPlace[],
+): Promise<{ course: PlannedCourse } | { reason: string }> {
   const unavailable = '지금은 AI로 만들 수 없어'
-  if (!ask) return sampleCourse(request, unavailable)
+  if (!ask) return { reason: unavailable }
 
-  if (!(await takeUsage(personKey(ip, salt), PER_PERSON, now))) return sampleCourse(request, '오늘 만들 수 있는 횟수를 모두 썼습니다.')
+  if (!(await takeUsage(personKey(ip, salt), PER_PERSON, now))) return { reason: '오늘 만들 수 있는 횟수를 모두 썼습니다.' }
 
   // 장소를 모두 읽으므로 한도를 확인한 뒤에 부른다.
-  const candidates = await findCandidates(request)
-  if (candidates.length < MIN_STOPS) return sampleCourse(request, '조건에 맞는 곳이 적어')
+  const candidates = await findPool()
+  if (typeof candidates === 'string') return { reason: candidates }
+  if (candidates.length < MIN_STOPS) return { reason: TOO_FEW }
 
   const counted = (model: AskAi): AskAi => async (prompt) => {
     if (!(await takeUsage('ai', dailyLimit, now))) throw new DailyLimitError('하루 AI 한도를 모두 썼습니다')
@@ -54,10 +77,31 @@ export async function makeCourse(request: CourseRequest, { ask, backup, ip, now,
     return counted(backup ?? ask)(prompt)
   }
   try {
-    return { source: 'ai', notice: null, ...(await planCourse(request, candidates, countedAsk)) }
+    return { course: await planCourse(request, candidates, countedAsk, keep) }
   } catch (error) {
-    if (error instanceof DailyLimitError) return sampleCourse(request, '오늘 준비된 AI 사용량이 모두 찼습니다.')
+    if (error instanceof DailyLimitError) return { reason: '오늘 준비된 AI 사용량이 모두 찼습니다.' }
     console.error('코스 만들기 실패:', error instanceof Error ? error.message : error)
-    return sampleCourse(request, unavailable)
+    return { reason: unavailable }
   }
+}
+
+export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
+  const result = await planWithAi(request, options, () => findCandidates(request))
+  return 'course' in result ? { source: 'ai', notice: null, ...result.course } : sampleCourse(request, result.reason)
+}
+
+/** 고정한 곳은 두고 나머지를 새로 고른다. 안 되면 예시로 바꾸지 않고 이유만 준다. */
+export async function remakeCourse(
+  { request, keep, avoid }: { request: CourseRequest; keep: KeptPlace[]; avoid: string[] },
+  options: Options,
+): Promise<{ ok: true; course: PlannedCourse } | { ok: false; message: string }> {
+  const keptIds = keep.map(({ placeId }) => placeId)
+  const findPool = async () => {
+    const kept = await findPlaces(keptIds)
+    if (kept.length < keep.length) return '고정한 곳의 정보가 없어져'
+    const others = (await findCandidates(request)).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
+    return others.length ? [...kept, ...others] : TOO_FEW
+  }
+  const result = await planWithAi(request, options, findPool, keep)
+  return 'course' in result ? { ok: true, course: result.course } : { ok: false, message: `${result.reason} 지금 코스를 그대로 둡니다.` }
 }

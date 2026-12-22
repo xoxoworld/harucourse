@@ -93,3 +93,27 @@ test('이유 글은 80자까지, 주소나 태그가 있으면 비운다', async
   const { stops } = await planCourse(request, candidates, answers([pick(1, '가'.repeat(90)), pick(2, 'http://a.b 로 오세요'), pick(3, '<b>굵게</b>')]))
   expect(stops.map((stop) => stop.reason)).toEqual(['가'.repeat(80), '', ''])
 })
+
+const keep = [{ placeId: 'b', stayMinutes: 45 }]
+
+test('고정한 곳을 알려 주고, 머무는 시간은 고정한 값을 쓴다', async () => {
+  const ask = answers([pick(1), pick(2)])
+  const { stops } = await planCourse(request, candidates, ask, keep)
+  expect(JSON.parse(ask.mock.calls[0][0].input).keep).toEqual([2])
+  expect(ask.mock.calls[0][0].system).toContain('keep의 번호는 반드시 넣습니다')
+  expect(stops).toMatchObject([{ placeId: 'a', start: 720, end: 780 }, { placeId: 'b', start: 780, end: 825 }])
+})
+
+test('고정한 곳이 빠지면 다시 묻고, 장소가 적어도 고정한 곳이 있는 답을 쓴다', async () => {
+  const ask = answers([pick(1), pick(3)], [pick(2), pick(4), pick(1)])
+  expect((await planCourse(request, candidates, ask, keep)).stops.map(({ placeId }) => placeId)).toEqual(['b', 'a'])
+  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ number: 2, problem: '고정한 곳이 빠졌습니다' })
+
+  const lost = answers([pick(2), pick(4), pick(1)], [pick(1), pick(3)])
+  expect((await planCourse(request, candidates, lost, keep)).stops.map(({ placeId }) => placeId)).toEqual(['b', 'a'])
+})
+
+test('끝까지 고정한 곳이 빠지면 오류다', async () => {
+  await expect(planCourse(request, candidates, answers([pick(1), pick(3)], [pick(1), pick(3)]), keep)).rejects.toThrow('고정한 곳')
+  await expect(planCourse(request, candidates, answers([pick(1), pick(3)], new Error('실패')), keep)).rejects.toThrow('고정한 곳')
+})

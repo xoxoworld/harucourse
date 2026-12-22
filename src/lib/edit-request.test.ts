@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { parseCourseRequest } from './course-request'
-import { parseAlternatives } from './edit-request'
+import { parseAlternatives, parseRemake } from './edit-request'
 
 const now = new Date('2027-01-04T04:00:00Z') // 서울 13:00
 const request = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food'], note: '' }
@@ -30,4 +30,20 @@ test.each([
   ['끝에 시작', { ...good, start: 1140 }],
 ])('거절: %s', (_, input) => {
   expect(parseAlternatives(input, now)).toMatchObject({ ok: false, message: expect.any(String) })
+})
+
+const remake = { request, keep: [places[0]], avoid: ['2', '3'] }
+test('다시 짜기: 고정한 곳이 없어도 된다', () => {
+  expect(parseRemake(remake, now)).toEqual({ ok: true, value: remake })
+  expect(parseRemake({ ...remake, keep: [] }, now).ok).toBe(true)
+})
+
+test.each([
+  ['바꿀 곳이 없음', { ...remake, avoid: [] }],
+  ['고정과 바꿀 곳이 겹침', { ...remake, avoid: ['1'] }],
+  ['번호가 아님', { ...remake, avoid: ['x'] }],
+  ['모두 9곳', { ...remake, avoid: Array.from({ length: 8 }, (_, i) => String(i + 2)) }],
+  ['고정한 곳의 시간이 틀림', { ...remake, keep: [{ placeId: '1', stayMinutes: 999 }] }],
+])('다시 짜기 거절: %s', (_, input) => {
+  expect(parseRemake(input, now)).toMatchObject({ ok: false })
 })
