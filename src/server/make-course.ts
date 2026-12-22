@@ -2,17 +2,19 @@ import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import type { KeptPlace } from '../lib/edit-request'
 import { findCandidates, findPlaces, type Candidate } from './candidates'
-import { BusyError, createGemini, type AskAi } from './gemini'
+import { BusyError, createGemini, SlowError, type AskAi } from './gemini'
 import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
 import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
-/** backup은 ask가 바쁠 때 묻는 모델 */
+/** backup은 ask가 바쁘거나 늦을 때 묻는 모델 */
 type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number }
 
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
 
+/** 첫 모델은 답할 때 4~7초 걸렸다. 그보다 훨씬 늦으면 다음 모델에 묻는다. */
+const FIRST_TIMEOUT_MS = 12_000
 const TOO_FEW = '조건에 맞는 곳이 적어'
 
 class DailyLimitError extends Error {}
@@ -21,7 +23,7 @@ export function aiOptions(request: Request, now: Date): Options {
   const { GEMINI_API_KEY, USAGE_SALT, DAILY_AI_LIMIT } = process.env
   return {
     // 비교 결과는 docs/stage1b-result.md에 있다.
-    ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium') : null,
+    ask: GEMINI_API_KEY && USAGE_SALT ? createGemini(GEMINI_API_KEY, 'gemini-helium', FIRST_TIMEOUT_MS) : null,
     backup: GEMINI_API_KEY ? createGemini(GEMINI_API_KEY, 'gemini-3.5-flash-lite') : undefined,
     ip: clientIp(request),
     now,
@@ -69,7 +71,9 @@ async function planWithAi(
       try {
         return await counted(model)(prompt)
       } catch (error) {
-        if (!(error instanceof BusyError)) throw error
+        // 다음 모델까지 늦으면 이미 오래 기다렸으므로 그만둔다.
+        const passOn = error instanceof BusyError || (error instanceof SlowError && backup && model !== backup)
+        if (!passOn) throw error
       }
     }
     await new Promise((resolve) => setTimeout(resolve, retryMs))

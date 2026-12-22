@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { BusyError, createGemini } from './gemini'
+import { BusyError, createGemini, SlowError } from './gemini'
 
 const KEY = 'test-secret-key'
 afterEach(() => vi.unstubAllGlobals())
@@ -58,4 +58,13 @@ test('세 곳 이상 고르라고 스키마로 요구한다', async () => {
   await ask()
   const body = JSON.parse(await new Request(...fetcher.mock.calls[0]).text())
   expect(body.response_format.schema.properties.picks.minItems).toBe(3)
+})
+
+test('정한 시간 안에 답이 없으면 늦은 것으로 알린다', async () => {
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => new Promise((_, reject) => {
+    const signal = init?.signal ?? (input as Request).signal
+    signal.addEventListener('abort', () => reject(signal.reason))
+  }))
+  const error = await createGemini(KEY, 'gemini-test', 50)({ system: '', input: '{}' }).catch((e) => e)
+  expect(error).toBeInstanceOf(SlowError)
 })
