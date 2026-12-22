@@ -1,0 +1,45 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import type { CourseRequest } from '../lib/course-request'
+import type { CourseResult } from '../server/make-course'
+import { CourseForm } from './course-form'
+import { CourseView } from './course-view'
+
+export function CoursePlanner({ first, last }: { first: string; last: string }) {
+  const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult } | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
+  const busy = useRef(false)
+
+  async function make(request: CourseRequest) {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    setError('')
+    try {
+      const response = await fetch('/api/courses', { method: 'POST', body: JSON.stringify(request) })
+      const body = await response.json()
+      if (response.ok) {
+        setMade({ request, course: body })
+        window.scrollTo(0, 0)
+      } else setError(body.message)
+    } catch {
+      setError('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  return (
+    <>
+      {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
+      <div hidden={!!made}>
+        <CourseForm first={first} last={last} pending={pending} error={error} onMake={make} />
+      </div>
+      {made && <CourseView {...made} onBack={() => setMade(null)} />}
+    </>
+  )
+}

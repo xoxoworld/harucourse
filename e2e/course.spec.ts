@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { CourseResult } from '../src/server/make-course'
+
+const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', travel: { mode: 'walk', minutes: 8 } } as const
+const course: CourseResult = {
+  source: 'sample',
+  notice: '지금은 AI로 만들 수 없어 예시 코스를 보여 드립니다.',
+  stops: [
+    { ...stop, placeId: '1', title: '제주국수', taste: 'food', start: 720, end: 780, hours: 'open', restKnown: true, travel: null, reason: '점심으로 좋습니다' },
+    { ...stop, placeId: '2', title: '성수연방', taste: 'culture', start: 788, end: 848, hours: 'open', restKnown: false, lat: 37.542, reason: '' },
+    { ...stop, placeId: '3', title: '이름이아주아주아주길어서한줄에들어가지않는카페본점성수낙낙플래그십스토어', taste: 'cafe', start: 856, end: 916, hours: 'unknown', restKnown: false, lng: 127.059, reason: '' },
+  ],
+  dropped: [{ title: '뚝섬미술관', reason: 'closed' }],
+}
+
+/** 카카오맵 SDK 중 우리가 쓰는 부분만 흉내 낸다. */
+const FAKE_SDK = `
+  class LatLng { constructor(lat, lng) { this.lat = lat; this.lng = lng } }
+  window.kakao = { maps: {
+    load: (ready) => ready(), LatLng,
+    LatLngBounds: class { extend() {} },
+    Map: class { constructor(el) { this.el = el } setBounds() {} panTo() {} relayout() {} },
+    Polyline: class { setMap() {} },
+    CustomOverlay: class { constructor({ content, map }) { map.el.append(content) } setMap() {} },
+  } }`
+
+const blockMap = (page: Page) => page.route('**://dapi.kakao.com/**', (route) => route.abort())
+const fakeMap = (page: Page) => page.route('**://dapi.kakao.com/**', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
+const makeButton = (page: Page) => page.getByRole('button', { name: '코스 만들기' })
+
+test('조건을 고르면 일정과 안내가 시각순으로 보인다', async ({ page }) => {
+  await fakeMap(page)
+  let sent: Record<string, unknown> = {}
+  await page.route('**/api/courses', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: course }) })
+  await page.goto('/')
+  await page.getByRole('radio', { name: '홍대' }).check()
+  await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await page.getByLabel('바라는 점').fill('조용한 곳')
+  await makeButton(page).click()
+
+  await expect(page.getByRole('heading', { name: '홍대 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'hongdae', start: 720, end: 1140, tastes: ['shopping', 'food', 'cafe'], note: '조용한 곳' })
+  await expect(page.getByText(course.notice!)).toBeVisible()
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toContainText('12:00')
+  await expect(items.nth(0)).toContainText('이 시각 영업')
+  await expect(items.nth(1)).toContainText('약 8분')
+  await expect(items.nth(1)).toContainText('휴무일 미확인')
+  await expect(items.nth(2)).toContainText('영업시간 미확인')
+  await expect(page.getByText('영업시간이 맞지 않아 뺀 곳: 뚝섬미술관')).toBeVisible()
+  await expect(page.getByText('장소 정보: 한국관광공사 TourAPI')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await expect(page.getByRole('radio', { name: '홍대' })).toBeChecked()
+  await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
+})
+
+test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const map = page.getByRole('region', { name: '지도' })
+  const list = page.getByRole('list', { name: '일정' })
+  await map.getByRole('button', { name: '2번 성수연방' }).click()
+  await expect(list.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'true')
+  await list.getByRole('button', { name: '1번 제주국수' }).click()
+  await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(map.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async ({ page }) => {
+  await blockMap(page)
+  let count = 0
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/courses', async (route) => { count += 1; await held; await route.fulfill({ json: course }) })
+  await page.goto('/')
+  await makeButton(page).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+  await expect(page.getByRole('status')).toContainText('만들고 있습니다')
+  await page.getByLabel('바라는 점').press('Enter')
+  release()
+  await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()
+  expect(count).toBe(1)
+})
+
+test('지도가 안 떠도 일정은 보인다', async ({ page }) => {
+  await blockMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
+  await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
+})
+
+test('키보드만으로 만들 수 있다', async ({ page }) => {
+  await blockMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await page.getByRole('radio', { name: '성수' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('radio', { name: '종로' })).toBeChecked()
+  for (let i = 0; i < 20 && !(await makeButton(page).evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
+})
+
+test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만들 수 있다', async ({ page }) => {
+  await blockMap(page)
+  await page.goto('/')
+  await page.getByLabel('끝나는 시각').selectOption('14:00')
+  await makeButton(page).click() // 실제 API가 답한다
+  const alert = page.locator('form').getByRole('alert')
+  await expect(alert).toHaveText('시각은 3시간에서 12시간 사이로 골라 주세요')
+  await page.route('**/api/courses', (route) => route.abort())
+  await makeButton(page).click()
+  await expect(alert).toHaveText('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
+  await page.unroute('**/api/courses')
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: [] } }))
+  await makeButton(page).click()
+  await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeFocused()
+  await expect(page.getByRole('list', { name: '일정' })).toHaveCount(0)
+})

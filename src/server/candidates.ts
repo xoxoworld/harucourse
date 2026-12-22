@@ -1,5 +1,5 @@
 import { AREAS } from '../lib/areas'
-import type { CoursePlace } from '../lib/course'
+import { MIN_STAY, type CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { hoursOn } from '../lib/hours'
 import { straightKm } from '../lib/travel'
@@ -49,7 +49,8 @@ export async function findCandidates(request: CourseRequest, random: () => numbe
       const candidate = toCandidate(place)
       return { candidate, hours: hoursOn(candidate.hoursText, candidate.restText, request.date), order: random() }
     })
-    .filter(({ hours }) => !hours || hours.sessions.some(({ start, end }) => start < request.end && end > request.start))
+    .filter(({ hours }) => !hours || hours.sessions.some(({ start, end, lastEntry }) =>
+      Math.min(end, request.end) - Math.max(start, request.start) >= MIN_STAY && lastEntry >= request.start))
     .sort((a, b) => Number(!a.hours) - Number(!b.hours) || a.order - b.order)
     .map(({ candidate }) => candidate)
 

@@ -1,0 +1,87 @@
+/* 지하철 안내판: 흰 판, 남색 글자, 한 줄의 노선. 노선색은 실제 호선과 겹치지 않는다. */
+:root {
+  --ink: #17233f;
+  --muted: #55607a;
+  --board: #ffffff;
+  --platform: #e6eaf1;
+  --line: #c4005a;
+  --unsure: #8a4b00;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-text), 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+main, .footer { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
+p, h1, h2, fieldset, ol { margin: 0; padding: 0; border: 0; min-width: 0; }
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; text-underline-offset: 0.2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
+.sign:focus { outline: none; }
+.loading { padding: 2.5rem 0; }
+
+.form { display: grid; gap: 1.25rem; padding: 2.5rem 0; }
+.lead { max-width: 26em; }
+legend, .field { font-weight: 600; }
+
+/* 노선 위의 역 */
+.line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--platform); border-radius: 0.5rem; padding: 1.25rem 0 1rem; margin-top: 2.25rem; }
+.line legend { position: absolute; top: -2.25rem; left: 0; }
+.line::before { content: ''; position: absolute; left: 0; right: 0; top: 2rem; height: 0.5rem; background: var(--line); }
+.station { position: relative; display: grid; justify-items: center; gap: 0.5rem; cursor: pointer; font: 400 1.75rem/1.2 var(--font-sign), sans-serif; color: var(--muted); }
+.station input { appearance: none; width: 2rem; height: 2rem; margin: 0; border: 0.375rem solid var(--line); border-radius: 50%; background: var(--board); cursor: pointer; }
+.station input:checked { background: radial-gradient(var(--ink) 0 45%, var(--board) 50%); }
+.station:has(:checked) { color: var(--ink); }
+
+.when { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.when .field:first-child { grid-column: 1 / -1; }
+.field { display: grid; gap: 0.375rem; }
+.field input, .field select { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.25rem; background: var(--board); font-weight: 400; }
+.field ::placeholder { color: var(--muted); opacity: 1; }
+
+.tastes { display: grid; grid-template-columns: 1fr 1fr; }
+.tastes label { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
+.tastes input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--line); }
+.hint { font-size: 0.875rem; color: var(--muted); }
+.field + .hint { margin-top: -0.75rem; }
+.error { color: var(--line); font-weight: 600; }
+.error:empty, .hint:empty { display: none; }
+.make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
+.make[aria-disabled='true'] { background: var(--muted); cursor: progress; }
+
+.result-head { display: grid; gap: 0.5rem; padding: 2rem 0 1rem; justify-items: start; }
+.back { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
+.notice { background: var(--platform); padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0.25rem; }
+
+/* 지도는 위에 붙어 있고 일정이 아래로 지나간다. */
+.map { position: sticky; top: 0; z-index: 2; height: 38vh; min-height: 13rem; margin: 0 -1.25rem; background: var(--platform); isolation: isolate; }
+.map > div { width: 100%; height: 100%; }
+.node { width: 2.5rem; height: 2.5rem; padding: 0; border: 0.25rem solid var(--line); border-radius: 50%; background: var(--board); color: var(--ink); font: 400 1.25rem/1 var(--font-sign), sans-serif; cursor: pointer; }
+.node[aria-pressed='true'] { background: var(--line); color: var(--board); }
+
+.stops { list-style: none; padding: 1.5rem 0; }
+.stop { position: relative; display: grid; grid-template-columns: 2.5rem 1fr; column-gap: 1rem; padding-bottom: 1.5rem; scroll-margin: calc(max(38vh, 13rem) + 1rem) 0 1rem; }
+.stop::before { content: ''; position: absolute; left: 1rem; top: 0; bottom: 0; width: 0.5rem; background: var(--line); }
+.stop:first-child::before { top: 1.25rem; }
+.stop:last-child::before { bottom: auto; height: 4rem; }
+.stop:only-child::before { display: none; }
+.stop .node { position: relative; }
+.leg { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: 1rem; color: var(--muted); }
+.stop-body { display: grid; gap: 0.25rem; min-width: 0; }
+.stop[data-selected='true'] h2 { text-decoration: underline 0.15em var(--line); text-underline-offset: 0.25em; }
+.time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.stop h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.unsure { color: var(--unsure); font-weight: 600; }
+summary { min-height: 2.75rem; display: list-item; padding: 0.5rem 0; cursor: pointer; }
+.source { white-space: pre-line; font-size: 0.9375rem; }
+.address { font-size: 0.9375rem; color: var(--muted); }
+.address a { display: inline-block; padding: 0.5rem 0; }
+
+.footer { padding-block: 1.5rem 2.5rem; font-size: 0.875rem; color: var(--muted); }

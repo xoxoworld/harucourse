@@ -80,15 +80,29 @@ test('예시 코스도 그날 쉬는 곳을 빼고, 고른 취향만 쓴다', as
 })
 
 test('후보가 모자라면 한도를 쓰지 않고 예시 코스', async () => {
-  await db.place.updateMany({ data: { hoursText: '08:00~09:00' } })
+  await db.place.updateMany({ data: { gone: true }, where: { title: { notIn: ['예시1'] } } })
   const ask = vi.fn(good)
-  expect(await make(ask)).toMatchObject({ source: 'sample', notice: '조건에 맞는 곳이 적어 예시 코스를 보여 드립니다.' })
+  expect(await make(ask)).toMatchObject({ source: 'sample', stops: [] })
   expect(ask).not.toHaveBeenCalled()
   expect(await db.usage.count()).toBe(0)
 })
 
-test('IP 원문을 저장하지 않는다', async () => {
+test('예시는 문 여는 시각에 맞춰 늦게 시작한다', async () => {
+  await db.place.updateMany({ data: { hoursText: '11:00~21:00' } })
+  const course = await makeCourse({ ...request, start: 600, end: 840 }, { ask: null, ip: '', now, salt: '', dailyLimit: 0 })
+  expect(course.stops.length).toBeGreaterThanOrEqual(2)
+  expect(course.stops[0].start).toBe(660)
+})
+
+test('예시도 갈 곳이 없으면 그렇게 말한다', async () => {
+  await db.place.updateMany({ data: { hoursText: '08:00~09:00' } })
+  expect(await make(null)).toMatchObject({ source: 'sample', stops: [], notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.' })
+})
+
+test('IP 원문을 저장하지 않고, 소금이 다르면 다른 값이 된다', async () => {
   await make(good)
+  await makeCourse(request, { ask: good, ip: '1.2.3.4', now, salt: 'other', dailyLimit: 50 })
+  expect(await db.usage.count({ where: { NOT: { key: 'ai' } } })).toBe(2)
   expect(JSON.stringify(await db.usage.findMany())).not.toContain('1.2.3.4')
 })
 
@@ -109,4 +123,15 @@ test('API: 키가 없으면 예시 코스를 준다', async () => {
   const response = await post(JSON.stringify({ ...request, date: tomorrow }))
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ source: 'sample' })
+})
+
+test('API: DB가 멈추면 503과 안내를 준다', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const find = vi.spyOn(db.place, 'findMany').mockRejectedValue(new Error('연결 끊김'))
+  const tomorrow = new Date(Date.now() + 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10)
+  const response = await post(JSON.stringify({ ...request, date: tomorrow }))
+  find.mockRestore()
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ message: '지금은 코스를 만들 수 없습니다. 잠시 뒤 다시 눌러 주세요.' })
+  expect(error).toHaveBeenCalled()
 })

@@ -40,6 +40,22 @@ test('멀거나 사라졌거나 그 시간에 닫힌 곳은 뺀다', async () =>
   expect(await ids()).toEqual(['ok', 'unknown'])
 })
 
+test('머물 시간이 없거나 마지막 입장이 지난 곳은 뺀다', async () => {
+  await save('short', { hoursText: '08:00~12:10' })
+  await save('entry', { hoursText: '10:00~18:00 (입장 마감 11:30)' })
+  await save('late', { hoursText: '18:50~23:00' })
+  await save('ok', { hoursText: '08:00~12:15' })
+  expect(await ids()).toEqual(['ok'])
+})
+
+test('부를 때마다 섞는다', async () => {
+  for (const id of ['a', 'b', 'c']) await save(id)
+  const values = (list: number[]) => () => list.shift()!
+  const order = async (list: number[]) => (await findCandidates(request, values(list))).map(({ id }) => id)
+  expect(await order([0.1, 0.2, 0.3])).toEqual(['a', 'b', 'c'])
+  expect(await order([0.3, 0.2, 0.1])).toEqual(['c', 'b', 'a'])
+})
+
 test('바뀐 뒤 상세를 다시 받지 못한 곳은 영업시간을 모르는 것으로 준다', async () => {
   await save('stale', { modifiedTime: '2', restText: '매주 월요일' })
   expect(await findCandidates(request)).toMatchObject([{ id: 'stale', hoursText: null, restText: null, taste: 'food' }])

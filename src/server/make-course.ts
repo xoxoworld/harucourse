@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import type { CourseRequest } from '../lib/course-request'
+import { TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import { findCandidates, findPlaces } from './candidates'
 import type { AskAi } from './gemini'
@@ -16,9 +16,14 @@ class DailyLimitError extends Error {}
 
 async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
   const places = (await findPlaces(SAMPLE_PLACE_IDS[request.areaId])).filter(({ taste }) => request.tastes.includes(taste))
-  const { stops } = arrange(request, places, places.map((_, i) => ({ number: i + 1, stayMinutes: SAMPLE_STAY, reason: '' })))
-  // 예시에서 빠진 곳은 사용자가 고른 곳이 아니므로 알리지 않는다.
-  return { source: 'sample', notice: `${reason} 예시 코스를 보여 드립니다.`, stops, dropped: [] }
+  const suggestions = places.map((_, i) => ({ number: i + 1, stayMinutes: SAMPLE_STAY, reason: '' }))
+  // 이른 시각에는 아직 연 곳이 없을 수 있어 시작을 늦춰 본다.
+  for (let start = request.start; start < request.end; start += TIME_STEP) {
+    const { stops } = arrange({ ...request, start }, places, suggestions)
+    // 예시에서 빠진 곳은 사용자가 고른 곳이 아니므로 알리지 않는다.
+    if (stops.length >= MIN_STOPS) return { source: 'sample', notice: `${reason} 예시 코스를 보여 드립니다.`, stops, dropped: [] }
+  }
+  return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
 
 export async function makeCourse(request: CourseRequest, { ask, ip, now, salt, dailyLimit }: Options): Promise<CourseResult> {

@@ -35,3 +35,15 @@ test('한도 초과는 다시 시도하지 않고, 오류에 키가 없다', asy
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(`${error.message} ${error.stack} ${JSON.stringify(error)} ${String(error.cause)}`).not.toContain(KEY)
 })
+
+test('답이 잘려도 이어받기로 한도를 더 쓰지 않는다', async () => {
+  const fetcher = vi.fn(async () => Response.json({ id: '1', object: 'interaction', status: 'requires_continuation', continuation_token: 't', model: 'm', steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"picks":[' }] }] }))
+  vi.stubGlobal('fetch', fetcher)
+  await expect(ask()).rejects.toThrow()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
+test('형식이 다른 답의 내용은 오류에 남기지 않는다', async () => {
+  reply('제 전화번호는 010 입니다')
+  await expect(ask()).rejects.toThrow(/^Gemini 답의 형식이 다릅니다$/)
+})

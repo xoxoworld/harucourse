@@ -7,3 +7,5 @@ next-env.d.ts
 src/generated/
 .vercel
 .superpowers/
+test-results/
+playwright-report/

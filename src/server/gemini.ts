@@ -32,6 +32,8 @@ export function createGemini(apiKey: string, model: string): AskAi {
           system_instruction: system,
           input,
           store: false,
+          // 잘린 답을 이어받으면 한도 한 번에 요청이 여러 번 나간다.
+          automatic_continuation: false,
           generation_config: { thinking_level: 'low' },
           response_format: { type: 'text', mime_type: 'application/json', schema: z.toJSONSchema(answerSchema) },
         },
@@ -44,6 +46,11 @@ export function createGemini(apiKey: string, model: string): AskAi {
       const message = error instanceof Error ? error.message : String(error)
       throw new Error(`Gemini 호출 실패: ${message.replaceAll(apiKey, '[키]').slice(0, 300)}`)
     }
-    return answerSchema.parse(JSON.parse(text ?? '')).picks
+    try {
+      return answerSchema.parse(JSON.parse(text ?? '')).picks
+    } catch {
+      // 원래 오류에는 답의 일부가 들어 있어 로그에 남기지 않는다.
+      throw new Error('Gemini 답의 형식이 다릅니다')
+    }
   }
 }
