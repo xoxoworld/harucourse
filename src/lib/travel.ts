@@ -4,7 +4,7 @@ export type Travel = { mode: 'walk' | 'transit'; minutes: number }
 const EARTH_RADIUS_KM = 6371
 const MAX_WALK_MINUTES = 30
 
-function straightKm(a: Point, b: Point) {
+export function straightKm(a: Point, b: Point) {
   const rad = (degrees: number) => (degrees * Math.PI) / 180
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
