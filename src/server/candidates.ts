@@ -1,4 +1,4 @@
-import { AREAS, RADIUS_KM } from '../lib/areas'
+import { AREAS } from '../lib/areas'
 import { MIN_STAY, type CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
@@ -10,6 +10,7 @@ import { db } from './db'
 export type Candidate = CoursePlace & { taste: Taste; address: string; until?: string }
 
 const PER_TASTE = 20
+const KM_PER_DEGREE = 111.195
 
 function tasteOf({ typeId, categoryCode }: { typeId: number; categoryCode: string }): Taste {
   if (categoryCode.startsWith('FD05')) return 'cafe'
@@ -58,13 +59,18 @@ export async function findCandidates(
   request: CourseRequest, { userId, random = Math.random }: { userId?: string | null; random?: () => number } = {},
 ): Promise<Candidate[]> {
   const area = AREAS.find(({ id }) => id === request.areaId)!
+  const { lat, lng, radiusKm } = area
+  // 원을 조금 넉넉하게 감싸는 네모
+  const north = (radiusKm * 1.01) / KM_PER_DEGREE
+  const east = north / Math.cos((lat * Math.PI) / 180)
+  const around = { lat: { gte: lat - north, lte: lat + north }, lng: { gte: lng - east, lte: lng + east } }
   const [places, popups] = await Promise.all([
-    db.place.findMany({ where: { gone: false }, orderBy: { contentId: 'asc' } }),
+    db.place.findMany({ where: { gone: false, ...around }, orderBy: { contentId: 'asc' } }),
     userId && request.tastes.includes('popup') ? popupsOn(userId, request.date) : [],
   ])
 
   const open = [...places.map(toCandidate), ...popups]
-    .filter((candidate) => straightKm(area, candidate) <= RADIUS_KM)
+    .filter((candidate) => straightKm(area, candidate) <= radiusKm)
     .map((candidate) => ({ candidate, hours: hoursOn(candidate.hoursText, candidate.restText, request.date), order: random() }))
     .filter(({ hours }) => !hours || hours.sessions.some(({ start, end, lastEntry }) =>
       Math.min(end, request.end) - Math.max(start, request.start) >= MIN_STAY && lastEntry >= request.start))

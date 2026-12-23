@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeEach, expect, test, vi } from 'vitest'
+import { AREAS } from '../src/lib/areas'
 import type { CourseRequest } from '../src/lib/course-request'
 import { findCandidates } from '../src/server/candidates'
 import { db } from '../src/server/db'
@@ -71,4 +72,19 @@ test('취향마다 20곳까지, 영업시간을 아는 곳부터 준다', async 
   expect(found).toHaveLength(20)
   expect(found.filter((place) => place.id.startsWith('known'))).toHaveLength(15)
   expect(await findCandidates(request, { random })).toEqual(found)
+})
+
+test('반경이 넓은 동네는 먼 곳도 넣고, 그 둘레만 읽는다', async () => {
+  const sangbong = AREAS.find(({ id }) => id === 'sangbong')!
+  const { lat, lng } = sangbong
+  const east = (meters: number) => ({ lat, lng: lng + meters / (111_195 * Math.cos((lat * Math.PI) / 180)) })
+  await save('north', { lat: lat + 2900 / 111_195, lng })
+  await save('east', east(2900))
+  await save('out', east(3100))
+  await save('seongsu')
+  const find = vi.spyOn(db.place, 'findMany')
+  expect(await ids({ areaId: 'sangbong' })).toEqual(['east', 'north'])
+  const read = await find.mock.results[0].value as { contentId: string }[]
+  expect(read.map(({ contentId }) => contentId)).not.toContain('seongsu')
+  find.mockRestore()
 })

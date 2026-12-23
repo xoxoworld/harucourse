@@ -3,7 +3,6 @@ import type { Area } from '../lib/areas'
 
 const BASE_URL = 'https://apis.data.go.kr/B551011/KorService2/'
 const PAGE_SIZE = 100
-const RADIUS_M = 1000
 const MAX_ATTEMPTS = 4
 /** TourAPI 오류 23: 초당 요청 수 초과. 하루 한도(22)는 기다려도 풀리지 않아 다시 시도하지 않는다. */
 const PER_SECOND_LIMIT = /"returnReasonCode"\s*:\s*"23"|<returnReasonCode>23</
@@ -126,7 +125,7 @@ export function createTourApi(
       let total = 0
       for (let page = 1; page === 1 || (page - 1) * PAGE_SIZE < total; page += 1) {
         const body = await call('locationBasedList2', {
-          mapX: String(area.lng), mapY: String(area.lat), radius: String(RADIUS_M),
+          mapX: String(area.lng), mapY: String(area.lat), radius: String(area.radiusKm * 1000),
           contentTypeId: String(typeId), numOfRows: String(PAGE_SIZE), pageNo: String(page),
         })
         total = body.totalCount

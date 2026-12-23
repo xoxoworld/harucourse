@@ -104,3 +104,10 @@ test('오류에 키가 일부라도 남지 않는다', async () => {
     }
   }
 })
+
+test('동네의 반경 안에서 찾는다', async () => {
+  const radii: (string | null)[] = []
+  const tour = api((query) => { radii.push(query.get('radius')); return ok([]) })
+  for (const id of ['seongsu', 'sangbong']) await tour.list(AREAS.find((area) => area.id === id)!, 39)
+  expect(radii).toEqual(['1000', '3000'])
+})

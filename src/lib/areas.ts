@@ -1,15 +1,32 @@
 import { straightKm, type Point } from './travel'
 
-/** 0단계에서 확인한 동네. 좌표는 역의 것이다. */
+/** 화면에 나오는 순서 */
+export const REGIONS = ['도심', '서북', '동부'] as const
+
+type AreaInfo = Point & { id: string; name: string; station: string; region: (typeof REGIONS)[number]; radiusKm: number }
+
+/**
+ * 좌표는 역의 것이고, 역에서 radiusKm 안의 곳만 코스에 넣는다. 권역마다 처음 적힌 동네가 먼저 골라져 있다.
+ * 반경을 정한 기준은 docs/superpowers/specs/2026-12-24-all-seoul-design.md에 있다.
+ */
 export const AREAS = [
-  { id: 'seongsu', name: '성수', station: '성수역', lat: 37.5446, lng: 127.0557 },
-  { id: 'hongdae', name: '홍대', station: '홍대입구역', lat: 37.5568, lng: 126.9237 },
-  { id: 'jongno', name: '종로', station: '종로3가역', lat: 37.5716, lng: 126.9919 },
-] as const
+  { id: 'seongsu', name: '성수', station: '성수역', region: '동부', radiusKm: 1, lat: 37.5446, lng: 127.0557 },
+  { id: 'konkuk', name: '건대', station: '건대입구역', region: '동부', radiusKm: 1.5, lat: 37.5404, lng: 127.0701 },
+  { id: 'cheongnyangni', name: '청량리', station: '청량리역', region: '동부', radiusKm: 1.5, lat: 37.5803, lng: 127.0464 },
+  { id: 'sangbong', name: '상봉', station: '상봉역', region: '동부', radiusKm: 3, lat: 37.5966, lng: 127.0856 },
+  { id: 'hongdae', name: '홍대', station: '홍대입구역', region: '서북', radiusKm: 1, lat: 37.5568, lng: 126.9237 },
+  { id: 'jongno', name: '종로', station: '종로3가역', region: '도심', radiusKm: 1, lat: 37.5716, lng: 126.9919 },
+  { id: 'anguk', name: '안국', station: '안국역', region: '도심', radiusKm: 1, lat: 37.5768, lng: 126.9862 },
+  { id: 'seochon', name: '서촌', station: '경복궁역', region: '도심', radiusKm: 1, lat: 37.5758, lng: 126.9735 },
+  { id: 'myeongdong', name: '명동', station: '명동역', region: '도심', radiusKm: 1, lat: 37.5609, lng: 126.9864 },
+  { id: 'hyehwa', name: '혜화', station: '혜화역', region: '도심', radiusKm: 1, lat: 37.5821, lng: 127.002 },
+  { id: 'itaewon', name: '이태원', station: '이태원역', region: '도심', radiusKm: 1, lat: 37.5345, lng: 126.9944 },
+  { id: 'samgakji', name: '삼각지', station: '삼각지역', region: '도심', radiusKm: 1, lat: 37.5355, lng: 126.9739 },
+] as const satisfies AreaInfo[]
 
 export type Area = (typeof AREAS)[number]
+export type Region = (typeof REGIONS)[number]
 
-/** 역에서 이 안에 있는 곳만 코스에 넣는다. */
-export const RADIUS_KM = 1
-
-export const areaAt = (point: Point): Area | undefined => AREAS.find((area) => straightKm(area, point) <= RADIUS_KM)
+/** 반경 안에 있는 동네 중 역이 가장 가까운 곳 */
+export const areaAt = (point: Point): Area | undefined =>
+  AREAS.filter((area) => straightKm(area, point) <= area.radiusKm).sort((a, b) => straightKm(a, point) - straightKm(b, point))[0]

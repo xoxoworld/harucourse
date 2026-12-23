@@ -1,7 +1,7 @@
 import type { Area } from './areas'
 
 /** AI를 쓸 수 없을 때 보여 주는 코스. TourAPI contentId를 방문 순서대로, 취향마다 2곳씩 적는다. */
-export const SAMPLE_PLACE_IDS: Record<Area['id'], string[]> = {
+export const SAMPLE_PLACE_IDS: Partial<Record<Area['id'], string[]>> = {
   // 제주국수, 성수연방, 어니언, 무신사 스탠다드, 뚝섬미술관, 아더, 로우키, 화화돈
   seongsu: ['1958195', '2745594', '2835889', '3413603', '3084400', '3085312', '2900494', '2905346'],
   // 옥동식, 경의선책거리, 연남장, 카카오프렌즈, 상상마당, 팝마트, 헤이티, 산띠
