@@ -79,6 +79,20 @@ test('저녁이 없으면 저녁 시간에 맛집을 넣고, 다른 시간에는
   expect(stops.slice(2).map(({ taste, start }) => [taste, start])).toEqual([['food', 1020], ['cafe', 1080], ['culture', 1140]])
 })
 
+test('저녁 시간이 아니면 맛집이 있어도 다른 곳을 넣는다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('meal', 'food'), at('c', 'cafe')]
+  // 14시에 끝난 코스와 19시 40분에 끝난 코스
+  expect(added((await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(2)]))).stops)).toEqual(['c'])
+  const late = [pick(1), { ...pick(2), stayMinutes: 40 }]
+  expect(added((await planCourse({ ...request, start: 1080, end: 1320 }, pool, answers(late))).stops)).toEqual(['c'])
+})
+
+test('저녁 시간에는 코스에 없는 취향보다 맛집이 먼저다', async () => {
+  const pool = [at('lunch', 'food'), at('b', 'cafe'), at('c', 'culture'), at('dinner', 'food')]
+  const reply = [{ ...pick(1), stayMinutes: 120 }, { ...pick(2), stayMinutes: 180 }]
+  expect(added((await planCourse({ ...request, end: 1200 }, pool, answers(reply))).stops)).toEqual(['dinner'])
+})
+
 test('저녁 시간에 연 맛집이 없으면 다른 곳을 넣는다', async () => {
   const pool = [at('a', 'cafe'), at('b', 'culture'), at('lunch', 'food', { hoursText: '11:00~15:00' }), at('c', 'cafe')]
   expect(added((await planCourse({ ...request, start: 900, end: 1200 }, pool, answers([pick(1), pick(2)]))).stops)).toEqual(['c'])
