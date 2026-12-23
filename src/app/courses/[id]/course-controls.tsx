@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 export function CourseControls({ id, shareId: first }: { id: string; shareId: string | null }) {
   const router = useRouter()
@@ -10,6 +11,7 @@ export function CourseControls({ id, shareId: first }: { id: string; shareId: st
   const [said, setSaid] = useState('')
   const busy = useRef(false)
   const address = useRef<HTMLInputElement>(null)
+  const shareButton = useRef<HTMLButtonElement>(null)
 
   async function send(method: 'PUT' | 'DELETE', path: string, done: (body: { shareId: string | null } | null) => void) {
     if (busy.current) return
@@ -27,8 +29,14 @@ export function CourseControls({ id, shareId: first }: { id: string; shareId: st
   }
 
   const share = (on: boolean) => send(on ? 'PUT' : 'DELETE', '/share', (body) => {
-    setShareId(body!.shareId)
-    setSaid(on ? '공유 링크를 만들었습니다. 주소를 아는 누구나 볼 수 있습니다.' : '공유를 껐습니다. 이제 그 주소로 볼 수 없습니다.')
+    // 누른 버튼이 사라지므로 새로 나온 것으로 초점을 옮긴다.
+    flushSync(() => {
+      setShareId(body!.shareId)
+      setSaid(on ? '공유 링크를 만들었습니다. 주소를 아는 누구나 볼 수 있습니다.' : '공유를 껐습니다. 이제 그 주소로 볼 수 없습니다.')
+    })
+    ;(on ? address : shareButton).current?.focus()
+    // 받아 둔 목록의 "공유 중"도 바꾼다.
+    router.refresh()
   })
 
   async function copy() {
@@ -58,7 +66,7 @@ export function CourseControls({ id, shareId: first }: { id: string; shareId: st
           </p>
         </>
       ) : (
-        <button type="button" onClick={() => share(true)}>공유 링크 만들기</button>
+        <button ref={shareButton} type="button" onClick={() => share(true)}>공유 링크 만들기</button>
       )}
       {asking ? (
         <p>

@@ -2,10 +2,9 @@
 
 import { Fragment, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { signInWithGoogle } from '../lib/auth-client'
 import type { Problem } from '../lib/course'
 import type { CourseRequest } from '../lib/course-request'
-import { openCourse } from '../lib/course-draft'
+import { openCourse, type Draft } from '../lib/course-draft'
 import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import type { CourseResult } from '../server/make-course'
@@ -13,6 +12,7 @@ import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
 import { StopItem } from './stop-item'
+import { useGoogleSignIn } from './use-google-sign-in'
 
 const DROPPED: Partial<Record<Problem['reason'], string>> = {
   closed: '영업시간이 맞지 않아 뺀 곳',
@@ -29,7 +29,7 @@ function focusOn(button: HTMLButtonElement) {
 const NOT_SIGNED_IN = '로그인하지 않아 저장하지 않았습니다.'
 
 /** 로그인하러 다녀온 코스. login이 done이면 바로 저장한다. 위쪽 버튼으로 로그인했으면 null이다. */
-export type Resumed = { start: number; login: string | null }
+export type Resumed = Pick<Draft, 'start' | 'saved'> & { login: string | null }
 
 type Props = {
   request: CourseRequest
@@ -55,7 +55,11 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
   const [pinned, setPinned] = useState<string[]>([])
   const [pending, setPending] = useState(false)
-  const [saved, setSaved] = useState<{ id: string; stops: PlannedStop[] } | null>(null)
+  const [saved, setSaved] = useState<{ id: string; stops: PlannedStop[] | null } | null>(
+    resumed?.saved ? { id: resumed.saved.id, stops: resumed.saved.changed ? null : first.stops } : null,
+  )
+  const changed = saved?.stops !== stops
+  const savedLink = useRef<HTMLAnchorElement>(null)
   const [signedOut, setSignedOut] = useState(false)
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
@@ -155,8 +159,13 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
       if (status === 404) setSaved(null)
     })
     if (!kept) return
-    setSaved({ id: kept.id, stops })
-    setSaid('저장했습니다.')
+    // 누른 버튼이 사라지므로 초점을 옆의 링크로 옮긴다. 로그인하고 저절로 저장됐으면 그대로 둔다.
+    const pressed = document.activeElement?.closest('.save')
+    flushSync(() => {
+      setSaved({ id: kept.id, stops })
+      setSaid('저장했습니다.')
+    })
+    if (pressed) savedLink.current?.focus()
   }
 
   // 다른 화면에 갔다가 뒤로 오면 effect가 다시 돈다. 저장은 처음 한 번만 한다.
@@ -169,14 +178,13 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   useEffect(() => resume(), [])
 
   useEffect(() => {
-    openCourse.current = { request, start, course: { ...first, ...course, stops } }
+    openCourse.current = { request, start, course: { ...first, ...course, stops }, saved: saved && { id: saved.id, changed } }
     return () => { openCourse.current = null }
   })
 
-  async function signInAndSave() {
-    if (busy.current) return
-    const failed = await signInWithGoogle('/?login=done', '/?login=failed')
-    if (failed) setSaid(failed)
+  const signIn = useGoogleSignIn(setSaid)
+  function signInAndSave() {
+    if (!busy.current) signIn('/?login=done', '/?login=failed')
   }
 
   /** 그 자리에 넣었을 때의 영업 표시와 이동 시간 */
@@ -244,7 +252,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
       {stops.length > 0 && (
         <Suspense>
           <SaveCourse
-            account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={saved?.stops !== stops} pending={pending}
+            account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
             onSave={save} onSignIn={signInAndSave}
           />
         </Suspense>

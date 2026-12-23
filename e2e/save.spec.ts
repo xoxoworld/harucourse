@@ -15,7 +15,7 @@ async function fakeGoogle(page: Page, result: 'done' | 'failed', before = async 
   await page.route('**/api/auth/sign-in/social', async (route) => {
     const body = route.request().postDataJSON()
     await before()
-    await route.fulfill({ json: { url: `http://localhost:3100${result === 'done' ? body.callbackURL : `${body.errorCallbackURL}&error=access_denied`}`, redirect: true } })
+    await route.fulfill({ json: { url: `http://localhost:3100${result === 'done' ? body.callbackURL : `${body.errorCallbackURL}${body.errorCallbackURL.includes('?') ? '&' : '?'}error=access_denied`}`, redirect: true } })
   })
 }
 
@@ -156,4 +156,83 @@ test('브라우저가 화면을 그대로 되살리면 맡겨 둔 코스를 버�
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
   })
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+})
+
+test('로그인이 풀린 뒤 다시 로그인해 저장하면 같은 코스를 바꾼다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  const items = await open(page)
+  await fakeSave(page)
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await page.unroute('**/api/saved')
+  await fakeSave(page, 401, { message: '로그인이 필요합니다.' })
+  await save(page).click()
+  await expect(save(page)).toHaveText('로그인하고 저장')
+  await page.unroute('**/api/saved')
+  const sent = await fakeSave(page)
+  await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await expect(items.nth(0)).toContainText('성수연방')
+  expect(sent.map((body) => body.id)).toEqual([id])
+})
+
+test('저장한 뒤 위쪽 버튼으로 로그인해도 저장한 코스로 남는다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  await open(page)
+  await fakeSave(page)
+  await save(page).click()
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그아웃' }).click()
+  await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
+  await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '구글로 로그인' }).click()
+  await expect(page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그아웃' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '내 코스에서 보기' })).toHaveAttribute('href', `/courses/${id}`)
+  await expect(save(page)).toHaveCount(0)
+})
+
+test('구글로 가는 동안 기다리라고 알리고, 그사이 고친 것도 남는다', async ({ page }) => {
+  const items = await open(page)
+  let answer = () => {}
+  const asked = new Promise<void>((done) => { answer = done })
+  await page.route('**/api/auth/sign-in/social', async (route) => { await asked; await route.fulfill({ json: { url: 'http://localhost:3100/slow', redirect: true } }) })
+  await page.route('**/slow', async (route) => {
+    await new Promise((done) => setTimeout(done, 1500))
+    await route.fulfill({ status: 302, headers: { location: '/?login=failed&error=access_denied' } })
+  })
+  await save(page).click()
+  await expect(said(page)).toHaveText('구글로 가고 있습니다.')
+  // 이동하는 동안에는 Playwright가 화면을 만지지 못하므로, 코스를 맡긴 뒤에 누르도록 화면 안에 걸어 둔다.
+  await page.evaluate(() => {
+    const timer = setInterval(() => {
+      if (!sessionStorage.getItem('harucourse:draft')) return
+      clearInterval(timer)
+      setTimeout(() => document.querySelector<HTMLButtonElement>('[aria-label="성수연방 앞으로"]')!.click(), 300)
+    }, 20)
+  })
+  answer()
+  await expect(said(page)).toHaveText('로그인하지 않아 저장하지 않았습니다.')
+  await expect(items.nth(0)).toContainText('성수연방')
+})
+
+test('저장한 뒤 키보드 초점이 내 코스에서 보기로 간다', async ({ page, context }) => {
+  await context.addCookies((await signIn()).cookies)
+  await fakeSave(page)
+  await open(page)
+  await save(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(said(page)).toHaveText('저장했습니다.')
+  await expect(page.getByRole('link', { name: '내 코스에서 보기' })).toBeFocused()
+})
+
+test('위쪽 버튼으로 로그인하다 취소하면 알려 주고 주소를 되돌린다', async ({ page }) => {
+  await fakeGoogle(page, 'failed')
+  for (const path of ['/', '/courses']) {
+    await page.goto(path)
+    const menu = page.getByRole('navigation', { name: '계정' })
+    await menu.getByRole('button', { name: '구글로 로그인' }).click()
+    await expect(menu.getByRole('status')).toHaveText('로그인하지 못했습니다. 다시 하려면 버튼을 눌러 주세요.')
+    await expect(page).toHaveURL(path)
+  }
 })

@@ -8,7 +8,13 @@ import { DeleteAccount } from './delete-account'
 export const metadata: Metadata = { title: '개인정보 안내 | 하루코스' }
 
 async function Leave() {
-  const user = await getUser(await headers())
+  const requestHeaders = await headers()
+  // DB가 멈춰도 안내는 읽을 수 있어야 한다.
+  const user = await getUser(requestHeaders).catch((error) => {
+    console.error('로그인 확인 실패:', error)
+    return 'unknown' as const
+  })
+  if (user === 'unknown') return <p>지금은 로그인을 확인할 수 없어 탈퇴 버튼을 보여 주지 못합니다. 잠시 뒤 다시 열어 주세요.</p>
   return user ? <DeleteAccount /> : <p>로그인하면 이 자리에 탈퇴 버튼이 나옵니다.</p>
 }
 

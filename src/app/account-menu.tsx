@@ -2,13 +2,24 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { authClient, signInWithGoogle } from '../lib/auth-client'
+import { useEffect, useState } from 'react'
+import { authClient } from '../lib/auth-client'
+import { useGoogleSignIn } from './use-google-sign-in'
 
 export function AccountMenu({ name }: { name: string | null }) {
   const router = useRouter()
   const pathname = usePathname()
   const [said, setSaid] = useState('')
+  const signIn = useGoogleSignIn(setSaid)
+
+  // 로그인하지 못하고 돌아오면 주소에 error가 붙는다. login도 있으면 코스 화면이 알린다.
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    if (!query.has('error') || query.has('login')) return
+    window.history.replaceState(null, '', window.location.pathname)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소는 화면이 뜬 뒤에만 읽을 수 있다
+    setSaid('로그인하지 못했습니다. 다시 하려면 버튼을 눌러 주세요.')
+  }, [])
 
   async function signOut() {
     const { error } = await authClient.signOut()
@@ -19,7 +30,7 @@ export function AccountMenu({ name }: { name: string | null }) {
   return (
     <>
       {name === null ? (
-        <button type="button" onClick={async () => setSaid((await signInWithGoogle(pathname)) ?? '')}>구글로 로그인</button>
+        <button type="button" onClick={() => signIn(pathname)}>구글로 로그인</button>
       ) : (
         <>
           <span className="name">{name}</span>

@@ -23,7 +23,7 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     if (login) window.history.replaceState(null, '', '/')
     const draft: Draft | null = takeDraft(() => window.sessionStorage, Date.now())
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장소는 화면이 뜬 뒤에만 읽을 수 있다
-    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, login } })
+    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, saved: draft.saved, login } })
   }, [])
 
   // 구글에서 뒤로 와 화면이 그대로 살아났으면 맡겨 둔 것은 필요 없다. 두면 나중에 새 코스를 덮는다.
