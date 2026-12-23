@@ -218,7 +218,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
             {stops.map((stop, i) => (
               <StopItem
                 key={stop.placeId} ref={(el) => { items.current[i] = el }}
-                stop={stop} previous={stops[i - 1]} number={i + 1} selected={selected === i} onSelect={() => setSelected(i)}
+                stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} onSelect={() => setSelected(i)}
               >
                 <p className="edit">
                   <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>

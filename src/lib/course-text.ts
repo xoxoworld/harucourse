@@ -14,6 +14,15 @@ export function hoursLabel({ hours, restKnown }: Pick<Stop, 'hours' | 'restKnown
   return restKnown ? '이 시각 영업' : '휴무일 미확인'
 }
 
+/** AI는 시각이 정해지기 전에 이유를 쓰고, 그 뒤에 장소가 더해지거나 순서가 바뀐다. 지금 시각·순서와 어긋나면 보여 주지 않는다. */
+export function reasonText({ reason, start, end }: { reason: string; start: number; end: number }, { first, last }: { first: boolean; last: boolean }) {
+  const wrong = (end <= 17 * 60 && /저녁(?!( 식사)? 전)/.test(reason))
+    || ((start >= 15 * 60 || end <= 11 * 60) && /점심(?!( 식사)? 후)/.test(reason))
+    || (!last && /마지막|마무리/.test(reason))
+    || (!first && /첫 (일정|장소|코스)|(하루|일정|코스)[를을]? .*시작/.test(reason))
+  return wrong ? '' : reason
+}
+
 export const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
 
 export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id === areaId)!.name} 하루코스`
