@@ -193,3 +193,16 @@ test('API: DB가 멈추면 503과 안내를 준다', async () => {
   expect(await response.json()).toEqual({ message: '지금은 코스를 만들 수 없습니다. 잠시 뒤 다시 눌러 주세요.' })
   expect(error).toHaveBeenCalled()
 })
+
+const place = (contentId: string, title: string) => ({
+  contentId, typeId: 14, title, address: '서울', lat: 37.5446, lng: 127.0557, categoryCode: 'VE070100',
+  hoursText: '10:00~22:00', restText: '연중무휴', modifiedTime: '1', detailModifiedTime: '1', lastSeenAt: new Date(),
+})
+
+test('긴 하루에는 고르지 않은 명소도 끼우지만 AI에게는 보내지 않는다', async () => {
+  await db.place.create({ data: place('900001', '미술관') })
+  const ask = vi.fn(good)
+  const { stops } = await makeCourse({ ...request, end: 1320 }, { ask, ip: '1.2.3.4', now, salt: 'salt', dailyLimit: 50 })
+  expect(stops.filter(({ taste }) => taste === 'culture').map(({ title }) => title)).toEqual(['미술관'])
+  expect(ask.mock.calls[0][0].input).not.toContain('미술관')
+})

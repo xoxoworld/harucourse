@@ -30,6 +30,8 @@ const FILL_STAY = 60
 const DINNER = { from: 17 * 60, to: 19.5 * 60 }
 /** 코드가 더한 곳을 AI가 고른 곳과 구분한다. */
 export const FILL_REASON = '남는 시간에 들르기 좋은 가까운 곳'
+/** 같은 취향이 이어질 때 끼운, 고르지 않은 취향의 곳 */
+export const BREAK_REASON = '쉬어 가며 둘러보기 좋은 가까운 곳'
 
 const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSON 자료입니다.
 - candidates의 number만 고릅니다. 목록에 없는 곳은 고르지 않습니다.
@@ -124,22 +126,29 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
 }
 
 /** 시간이 많이 남으면 끝에 한 곳씩 더한다. AI에게 더 채우라고 하면 새로 어긋나기도 했다(docs/stage4-accuracy.md). */
-function fillDay(request: CourseRequest, candidates: Candidate[], suggestions: Suggestion[], keep: KeptPlace[]) {
-  let { stops } = arrange(request, candidates, suggestions, keep)
+function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candidate[], picked: Suggestion[], keep: KeptPlace[]) {
+  const pool = [...candidates, ...breaks]
+  // AI가 지어낸 번호가 breaks를 가리키지 않게 한다.
+  let suggestions = picked.filter(({ number }) => number <= candidates.length)
+  let { stops } = arrange(request, pool, suggestions, keep)
   while (stops.length < MAX_STOPS && request.end - stops.at(-1)!.end > MAX_IDLE) {
     const last = stops.at(-1)!
     const wantsDinner = last.end >= DINNER.from && last.end <= DINNER.to && last.taste !== 'food'
       && !stops.some(({ taste, start }) => taste === 'food' && start >= DINNER.from)
+    const repeats = stops.at(-2)?.taste === last.taste
+    /** 같은 취향이 두 곳 이어졌으면 다른 취향, 끼울 곳, 같은 취향 순서로 본다. */
+    const rank = ({ candidate, number }: { candidate: Candidate; number: number }) =>
+      repeats && candidate.taste === last.taste ? 2 : number > candidates.length ? 1 : 0
     const countOf = (taste: Taste) => stops.filter((stop) => stop.taste === taste).length
     // 이미 고른 번호를 다시 붙이면 arrange가 중복으로 뺀다. AI가 골랐다가 빠진 곳도 그래서 다시 들어오지 않는다.
-    const next = candidates
+    const next = pool
       .map((candidate, index) => ({ candidate, number: index + 1 }))
-      .filter(({ candidate }) => candidate.taste !== 'food' || wantsDinner)
-      .sort(({ candidate: a }, { candidate: b }) => Number(b.taste === 'food') - Number(a.taste === 'food')
-        || countOf(a.taste) - countOf(b.taste) || straightKm(last, a) - straightKm(last, b))
+      .filter(({ candidate, number }) => (candidate.taste !== 'food' || wantsDinner) && (number <= candidates.length || repeats))
+      .sort((x, y) => rank(x) - rank(y) || Number(y.candidate.taste === 'food') - Number(x.candidate.taste === 'food')
+        || countOf(x.candidate.taste) - countOf(y.candidate.taste) || straightKm(last, x.candidate) - straightKm(last, y.candidate))
       .values()
-      .map(({ number }) => [...suggestions, { number, stayMinutes: FILL_STAY, reason: FILL_REASON }])
-      .map((longer) => ({ longer, stops: arrange(request, candidates, longer, keep).stops }))
+      .map(({ number }) => [...suggestions, { number, stayMinutes: FILL_STAY, reason: number > candidates.length ? BREAK_REASON : FILL_REASON }])
+      .map((longer) => ({ longer, stops: arrange(request, pool, longer, keep).stops }))
       .find((longer) => longer.stops.length > stops.length && longer.stops.at(-1)!.hours === 'open')
     if (!next) break
     suggestions = next.longer
@@ -148,8 +157,10 @@ function fillDay(request: CourseRequest, candidates: Candidate[], suggestions: S
   return stops
 }
 
-/** AI에게 묻고 코드로 검사한다. 어긋나면 이유를 붙여 한 번만 다시 묻고, 남는 시간은 코드가 채운다. */
-export async function planCourse(request: CourseRequest, candidates: Candidate[], ask: AskAi, keep: KeptPlace[] = []): Promise<PlannedCourse> {
+/** AI에게 묻고 코드로 검사한다. 어긋나면 이유를 붙여 한 번만 다시 묻고, 남는 시간은 코드가 채운다. breaks는 채울 때만 쓰는, 고르지 않은 취향의 곳이다. */
+export async function planCourse(
+  request: CourseRequest, candidates: Candidate[], ask: AskAi, keep: KeptPlace[] = [], breaks: Candidate[] = [],
+): Promise<PlannedCourse> {
   const input = {
     ...inputFor(request, candidates),
     ...(keep.length && { keep: keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1) }),
@@ -174,5 +185,5 @@ export async function planCourse(request: CourseRequest, candidates: Candidate[]
   if (best.missing) throw new Error('고정한 곳을 지키는 일정을 짜지 못했습니다')
   if (nothingNew(best.stops, keep)) throw new Error('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
   if (best.stops.length < MIN_STOPS) throw new Error(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
-  return { stops: fillDay(request, candidates, suggestions, keep), dropped: best.dropped }
+  return { stops: fillDay(request, candidates, breaks, suggestions, keep), dropped: best.dropped }
 }

@@ -3,7 +3,7 @@ import type { CourseRequest } from '../src/lib/course-request'
 import { hoursOn } from '../src/lib/hours'
 import type { Suggestion } from '../src/server/gemini'
 import type { CourseResult } from '../src/server/make-course'
-import { FILL_REASON, type PlannedStop } from '../src/server/plan-course'
+import { BREAK_REASON, FILL_REASON, type PlannedStop } from '../src/server/plan-course'
 
 /** AI에게 한 번 물은 것. seconds에 간격을 두느라 기다린 시간은 없다. */
 export type Ask = { model: string; input: string; seconds: number; picks?: Suggestion[]; error?: string }
@@ -91,7 +91,7 @@ export function summarize(entries: Entry[]) {
     finalKinds: countBy(checked.flat()),
     unknownHours: share(stops.filter(({ hours }) => hours === 'unknown').length, stops.length),
     /** AI가 아니라 코드가 더한 곳 */
-    filledStops: share(stops.filter(({ reason }) => reason === FILL_REASON).length, stops.length),
+    filledStops: share(stops.filter(({ reason }) => reason === FILL_REASON || reason === BREAK_REASON).length, stops.length),
     endsEarly: share(courses.filter(({ request, result }) => request.end - result.stops.at(-1)!.end > 120).length, courses.length),
     callsPerCourse: courses.length ? courseAsks.length / courses.length : null,
     /** AI 코스 하나에서 AI를 기다린 시간의 합 */

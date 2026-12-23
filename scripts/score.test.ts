@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CourseRequest } from '../src/lib/course-request'
-import { FILL_REASON, type PlannedStop } from '../src/server/plan-course'
+import { BREAK_REASON, type PlannedStop } from '../src/server/plan-course'
 import { checkStops, firstAnswer, summarize, type Ask, type Entry } from './score'
 
 // 2027-01-04는 월요일이다.
@@ -74,7 +74,7 @@ const entry = (asks: Ask[], stops: PlannedStop[], source: 'ai' | 'sample' = 'ai'
 test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () => {
   const summary = summarize([
     entry([ask(FIRST), ask(second('끝나는 시각을 넘깁니다'))], [stop('a', 720, 780), stop('b', 780, 840, { hours: 'unknown', hoursText: null })]),
-    entry([ask(FIRST)], [stop('a', 720, 780), stop('b', 1020, 1090, { reason: FILL_REASON })]),
+    entry([ask(FIRST)], [stop('a', 720, 780), stop('b', 1020, 1090, { reason: BREAK_REASON })]),
     entry([ask(FIRST, BUSY), ask(FIRST, BUSY)], [stop('a', 700, 710)], 'sample'),
   ])
   expect(summary).toEqual({
