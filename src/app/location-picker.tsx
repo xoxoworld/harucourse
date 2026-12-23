@@ -62,7 +62,7 @@ export function LocationPicker({ value, onChange }: Props) {
   return (
     <fieldset className="picker">
       <legend>위치</legend>
-      <p className="hint">가까운 역을 고르고 지도를 누르세요. 역에서 {area.radiusKm}km 안만 등록할 수 있습니다.</p>
+      <p className="hint">가까운 역을 고르고 지도를 누르세요. 역에서 {area.radiusKm}km 안이면 {area.name} 코스에 들어갑니다.</p>
       <AreaPicker area={area} onChange={(next) => { setArea(next); onChange(null) }} />
       {failed
         ? <p className="notice" role="status">지도를 불러오지 못했습니다. 아래 버튼으로 위치를 옮겨 주세요.</p>

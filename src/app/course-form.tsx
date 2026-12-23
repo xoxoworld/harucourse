@@ -12,21 +12,21 @@ const TIMES = Array.from({ length: (LAST_END - FIRST_START) / TIME_STEP + 1 }, (
 /** 이보다 넓은 동네에서는 걷기 어려운 곳이 섞인다. */
 const WALKABLE_KM = 1.5
 
-type Props = { headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void }
+type Props = { initial?: CourseRequest; headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void }
 
 /** 등록한 팝업은 그 사람의 코스에만 들어가므로 로그인한 사람에게만 보인다. */
-function PopupTaste({ account }: { account: Promise<Account> }) {
+function PopupTaste({ account, checked }: { account: Promise<Account>; checked?: boolean }) {
   if (use(account) !== 'on') return null
   return (
     <>
-      <label><input type="checkbox" name="taste" value="popup" /><span>{TASTE_NAMES.popup}</span></label>
+      <label><input type="checkbox" name="taste" value="popup" defaultChecked={checked} /><span>{TASTE_NAMES.popup}</span></label>
       <Link href="/popups">내 팝업 관리</Link>
     </>
   )
 }
 
-export function CourseForm({ headingRef, first, last, pending, error, account, onMake }: Props) {
-  const [area, setArea] = useState<Area>(AREAS[0])
+export function CourseForm({ initial, headingRef, first, last, pending, error, account, onMake }: Props) {
+  const [area, setArea] = useState<Area>(AREAS.find(({ id }) => id === initial?.areaId) ?? AREAS[0])
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -55,17 +55,17 @@ export function CourseForm({ headingRef, first, last, pending, error, account, o
       <div className="when">
         <label className="field">
           날짜
-          <input type="date" name="date" min={first} max={last} defaultValue={tomorrow} required />
+          <input type="date" name="date" min={first} max={last} defaultValue={initial?.date ?? tomorrow} required />
         </label>
         <label className="field">
           시작하는 시각
-          <select name="start" defaultValue={12 * 60}>
+          <select name="start" defaultValue={initial?.start ?? 12 * 60}>
             {TIMES.map((time) => <option key={time} value={time}>{clock(time)}</option>)}
           </select>
         </label>
         <label className="field">
           끝나는 시각
-          <select name="end" defaultValue={19 * 60}>
+          <select name="end" defaultValue={initial?.end ?? 19 * 60}>
             {TIMES.map((time) => <option key={time} value={time}>{clock(time)}</option>)}
           </select>
         </label>
@@ -75,16 +75,16 @@ export function CourseForm({ headingRef, first, last, pending, error, account, o
         <legend>취향</legend>
         {TASTES.filter((taste) => taste !== 'popup').map((taste) => (
           <label key={taste}>
-            <input type="checkbox" name="taste" value={taste} defaultChecked={taste === 'food' || taste === 'cafe'} />
+            <input type="checkbox" name="taste" value={taste} defaultChecked={(initial?.tastes ?? ['food', 'cafe']).includes(taste)} />
             <span>{TASTE_NAMES[taste]}</span>
           </label>
         ))}
-        <Suspense><PopupTaste account={account} /></Suspense>
+        <Suspense><PopupTaste account={account} checked={initial?.tastes.includes('popup')} /></Suspense>
       </fieldset>
 
       <label className="field">
         바라는 점
-        <input type="text" name="note" maxLength={MAX_NOTE} placeholder="조용한 곳 위주로" aria-describedby="note-hint" autoComplete="off" />
+        <input type="text" name="note" maxLength={MAX_NOTE} defaultValue={initial?.note} placeholder="조용한 곳 위주로" aria-describedby="note-hint" autoComplete="off" />
       </label>
       <p id="note-hint" className="hint">안 써도 됩니다. 개인정보를 쓰지 마세요. AI 개선에 쓰일 수 있습니다.</p>
 

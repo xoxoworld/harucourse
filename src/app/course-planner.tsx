@@ -11,6 +11,7 @@ import type { Account } from './save-course'
 
 export function CoursePlanner({ first, last, account }: { first: string; last: string; account: Promise<Account> }) {
   const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: Resumed } | null>(null)
+  const [initial, setInitial] = useState<CourseRequest>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
@@ -22,8 +23,10 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     const login = new URLSearchParams(window.location.search).get('login')
     if (login) window.history.replaceState(null, '', '/')
     const draft: Draft | null = takeDraft(() => window.sessionStorage, Date.now())
+    if (!draft) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 저장소는 화면이 뜬 뒤에만 읽을 수 있다
-    if (draft) setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, saved: draft.saved, login } })
+    setInitial(draft.request)
+    setMade({ request: draft.request, course: draft.course, resumed: { start: draft.start, saved: draft.saved, login } })
   }, [])
 
   // 구글에서 뒤로 와 화면이 그대로 살아났으면 맡겨 둔 것은 필요 없다. 두면 나중에 새 코스를 덮는다.
@@ -62,7 +65,8 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     <>
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
       <div hidden={!!made}>
-        <CourseForm headingRef={formHeading} first={first} last={last} pending={pending} error={error} account={account} onMake={make} />
+        {/* 되살린 조건은 처음 값이므로 폼을 새로 그린다. */}
+        <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} error={error} account={account} onMake={make} />
       </div>
       {made && <CourseView {...made} account={account} onBack={back} />}
     </>

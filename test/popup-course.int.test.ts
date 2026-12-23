@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { POST as ALTERNATIVES } from '../src/app/api/courses/alternatives/route'
 import { POST as SAVE } from '../src/app/api/saved/route'
+import { AREAS } from '../src/lib/areas'
 import type { CourseRequest } from '../src/lib/course-request'
+import { parsePopup } from '../src/lib/popup-request'
 import type { Prisma } from '../src/generated/prisma/client'
 import { findCandidates, findPlaces } from '../src/server/candidates'
 import { db } from '../src/server/db'
@@ -41,6 +43,18 @@ test('방문일이 기간 안인 내 팝업만 후보가 된다', async () => {
   expect(await titles(me.id, { tastes: ['food'] })).toEqual(['식당'])
   expect(await titles(null)).toEqual(['식당'])
   expect(await titles(undefined)).toEqual(['식당'])
+})
+
+test('넓은 동네의 가장자리와 이웃 역에 가까운 팝업도 그 동네의 코스에 들어간다', async () => {
+  const { user } = await signIn()
+  const at = (id: string, meters = 0) => { const { lat, lng } = AREAS.find((area) => area.id === id)!; return { lat: lat + meters / 111_195, lng } }
+  const edge = { title: '상봉 끝', ...at('sangbong', 2900) }
+  expect(parsePopup({ ...edge, firstDay: '2027-01-01', lastDay: '2027-01-10', opens: null, closes: null, url: null }, new Date('2027-01-03T18:00:00Z')).ok).toBe(true)
+  await popup(user.id, edge)
+  expect(await titles(user.id, { areaId: 'sangbong', tastes: ['popup'] })).toEqual(['상봉 끝'])
+  for (let i = 0; i < 5; i += 1) await popup(user.id, { title: `건대${i}`, ...at('konkuk') })
+  await popup(user.id, { title: '성수역' })
+  expect(await titles(user.id, { areaId: 'konkuk', tastes: ['popup'] })).toContain('성수역')
 })
 
 test('후보에는 끝나는 날이 있고 링크는 없다', async () => {

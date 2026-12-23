@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signIn } from '../test/setup/auth'
 import { course, open, said } from './course-fixture'
+import { fakeMap } from './fake-map'
 
 const id = '0b8f7c1e-4a55-4c1b-9d7e-2f6f0c0a1b2c'
 const save = (page: Page) => page.locator('.save').getByRole('button')
@@ -138,6 +139,34 @@ test('위쪽 버튼으로 로그인해도 고치던 코스가 남고, 저장은 
   await expect(items.nth(0)).toContainText('성수연방')
   await expect(said(page)).toHaveText('')
   expect(sent).toHaveLength(0)
+})
+
+test('로그인하고 돌아와 조건을 바꾸면 골랐던 조건이 남아 있다', async ({ page }) => {
+  await fakeMap(page)
+  await fakeGoogle(page, 'failed')
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await page.getByRole('radio', { name: '도심' }).check()
+  await page.getByRole('radio', { name: '안국' }).check()
+  const date = await page.getByLabel('날짜').getAttribute('max')
+  await page.getByLabel('날짜').fill(date!)
+  await page.getByLabel('시작하는 시각').selectOption('14:00')
+  await page.getByLabel('끝나는 시각').selectOption('21:00')
+  await page.getByRole('checkbox', { name: '카페' }).uncheck()
+  await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await page.getByLabel('바라는 점').fill('조용한 곳')
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  await save(page).click()
+  await expect(said(page)).toHaveText('로그인하지 않아 저장하지 않았습니다.')
+
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await expect(page.getByRole('radio', { name: '안국' })).toBeChecked()
+  await expect(page.getByLabel('날짜')).toHaveValue(date!)
+  await expect(page.getByLabel('시작하는 시각')).toHaveValue(String(14 * 60))
+  await expect(page.getByLabel('끝나는 시각')).toHaveValue(String(21 * 60))
+  await expect(page.getByRole('checkbox', { name: '카페' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: '쇼핑' })).toBeChecked()
+  await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
 })
 
 test('로그인 요청이 끊기면 이유를 말하고, 코스를 저장소에 남기지 않는다', async ({ page }) => {

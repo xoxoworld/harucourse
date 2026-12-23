@@ -7,7 +7,7 @@ import type { Taste } from '../src/lib/course-request'
 import { hoursOn } from '../src/lib/hours'
 import { SAMPLE_PLACE_IDS } from '../src/lib/sample-places'
 import { straightKm, type Point } from '../src/lib/travel'
-import { findCandidates, type Candidate } from '../src/server/candidates'
+import { findCandidates, findPlaces, type Candidate } from '../src/server/candidates'
 import { db } from '../src/server/db'
 import { makeCourse } from '../src/server/make-course'
 
@@ -44,6 +44,9 @@ async function pick(area: Area) {
 
 async function check(area: Area) {
   const failed: string[] = []
+  const inside = (await findPlaces(SAMPLE_PLACE_IDS[area.id])).filter((place) => straightKm(area, place) <= area.radiusKm)
+  const lost = SAMPLE_PLACE_IDS[area.id].filter((id) => !inside.some((place) => place.id === id))
+  if (lost.length) console.log(`${area.name}: 없어졌거나 반경 밖인 예시 ${lost.join(', ')}`)
   for (const date of WEEK) {
     for (const tastes of [...TASTES.map((taste) => [taste]), TASTES]) {
       const { stops } = await makeCourse({ areaId: area.id, date, ...DAY, tastes, note: '' }, { ask: null, ip: '', now: new Date(), salt: '', dailyLimit: 0 })
