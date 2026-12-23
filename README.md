@@ -10,10 +10,12 @@ AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각�
 
 로그인한 사람은 가고 싶은 팝업을 지도에서 등록할 수 있습니다. 그날 하는 팝업만 등록한 사람의 코스에 들어가고, 링크는 공유한 코스에 나오지 않습니다.
 
+정확도를 쟀습니다. 조건 60가지에서 Flash-Lite의 첫 답은 7번 규칙을 어겼고, 코드 검사를 거친 최종 코스에서는 위반을 찾지 못했습니다. 다만 10시간 코스는 12개 중 11개가 두 시간 넘게 일찍 끝났습니다. 가게가 실제로 여는지는 재지 않았습니다.
+
 - 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Better Auth, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
-- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록)
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록), `docs/stage4-accuracy.md`(정확도)
 - 장소 정보 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행
