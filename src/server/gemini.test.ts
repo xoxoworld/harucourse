@@ -60,8 +60,12 @@ test('세 곳 이상 고르라고 스키마로 요구한다', async () => {
   expect(body.response_format.schema.properties.picks.minItems).toBe(3)
 })
 
+// 진짜 fetch처럼 요청을 붙잡아 둔다. 놓으면 메모리를 정리할 때 시간 제한 신호까지 사라져 가끔 멈춘다.
+const held: unknown[] = []
+
 test('정한 시간 안에 답이 없으면 늦은 것으로 알린다', async () => {
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => new Promise((_, reject) => {
+    held.push(input, init)
     const signal = init?.signal ?? (input as Request).signal
     signal.addEventListener('abort', () => reject(signal.reason))
   }))
@@ -71,6 +75,7 @@ test('정한 시간 안에 답이 없으면 늦은 것으로 알린다', async (
 
 test('답을 보내다 멈춰도 늦은 것으로 알린다', async () => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    held.push(input, init)
     const signal = init?.signal ?? (input as Request).signal
     const body = new ReadableStream({ start: (stream) => signal.addEventListener('abort', () => stream.error(signal.reason)) })
     return new Response(body, { headers: { 'content-type': 'application/json' } })

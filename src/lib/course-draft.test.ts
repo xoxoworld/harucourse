@@ -10,7 +10,7 @@ function storage(): () => Storage {
 const blocked = (): Storage => { throw new Error('막힘') }
 const now = Date.parse('2027-01-04T04:00:00Z')
 const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food'], note: '' }
-const draft = { request, start: 720, course: { source: 'ai', notice: null, dropped: [], stops: [] } as CourseResult }
+const draft = { request, start: 720, course: { source: 'ai', notice: null, dropped: [], stops: [] } as CourseResult, saved: null }
 
 test('한 번만 꺼낼 수 있다', () => {
   const store = storage()
@@ -25,7 +25,7 @@ test('한 시간이 지나면 버린다', () => {
   expect(takeDraft(store, now + 3_600_001)).toBeNull()
 })
 
-test.each(['{', 'null', '{"version":0}', '{"version":1,"keptAt":1799035200000}'])('모양이 다르면 버린다: %s', (text) => {
+test.each(['{', 'null', '{"version":1}', '{"version":2,"keptAt":1799035200000}'])('모양이 다르면 버린다: %s', (text) => {
   const store = storage()
   store().setItem('harucourse:draft', text)
   expect(takeDraft(store, now)).toBeNull()
