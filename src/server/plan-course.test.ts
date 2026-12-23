@@ -237,3 +237,9 @@ test('AI가 후보에 없는 번호를 골라도 끼울 명소로 읽지 않는�
   const { stops } = await plan(pool, [at('m', 'culture')], [pick(1), pick(4), pick(2)])
   expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'c'])
 })
+
+test('먼 곳은 대중교통으로 간다고 알려 준다', async () => {
+  let system = ''
+  await planCourse(request, [at('a', 'food'), at('b', 'cafe')], async (prompt) => { system = prompt.system; return [pick(1), pick(2)] })
+  expect(system).toContain('1.5km가 넘으면 대중교통으로 15분에 1km당 3분을 더합니다')
+})

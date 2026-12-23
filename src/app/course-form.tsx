@@ -1,15 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, use, type RefObject, type SubmitEvent } from 'react'
+import { Suspense, use, useState, type RefObject, type SubmitEvent } from 'react'
 import { AREAS, type Area } from '../lib/areas'
 import { FIRST_START, LAST_END, MAX_NOTE, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
+import { AreaPicker } from './area-picker'
 import type { Account } from './save-course'
 
 const TIMES = Array.from({ length: (LAST_END - FIRST_START) / TIME_STEP + 1 }, (_, i) => FIRST_START + i * TIME_STEP)
-/** 서쪽 역부터 */
-const LINE = [...AREAS].sort((a, b) => a.lng - b.lng)
+/** 이보다 넓은 동네에서는 걷기 어려운 곳이 섞인다. */
+const WALKABLE_KM = 1.5
 
 type Props = { headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void }
 
@@ -25,13 +26,14 @@ function PopupTaste({ account }: { account: Promise<Account> }) {
 }
 
 export function CourseForm({ headingRef, first, last, pending, error, account, onMake }: Props) {
+  const [area, setArea] = useState<Area>(AREAS[0])
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     onMake({
-      areaId: data.get('areaId') as Area['id'],
+      areaId: area.id,
       date: String(data.get('date')),
       start: Number(data.get('start')),
       end: Number(data.get('end')),
@@ -45,15 +47,8 @@ export function CourseForm({ headingRef, first, last, pending, error, account, o
       <h1 ref={headingRef} tabIndex={-1} className="sign">하루코스</h1>
       <p className="lead">어느 역에서 하루를 보낼까요? 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
-      <fieldset className="line">
-        <legend>동네</legend>
-        {LINE.map((area) => (
-          <label key={area.id} className="station">
-            <input type="radio" name="areaId" value={area.id} defaultChecked={area.id === 'seongsu'} />
-            <span>{area.name}</span>
-          </label>
-        ))}
-      </fieldset>
+      <AreaPicker area={area} onChange={setArea} />
+      {area.radiusKm > WALKABLE_KM && <p className="hint">역에서 {area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.</p>}
 
       <div className="when">
         <label className="field">

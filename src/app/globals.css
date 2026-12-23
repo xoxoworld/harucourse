@@ -55,11 +55,11 @@ legend, .field { font-weight: 600; }
 legend { padding: 0; }
 
 /* 노선 위의 역 */
-.line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--platform); border-radius: 0.5rem; padding: 1.25rem 0 1rem; margin-top: 2.25rem; }
+.line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem 0; background: var(--platform); border-radius: 0.5rem; padding: 1.25rem 0 1rem; margin-top: 2.25rem; }
 .line legend { position: absolute; top: -2.25rem; left: 0; }
-.line::before { content: ''; position: absolute; left: 0; right: 0; top: 2rem; height: 0.5rem; background: var(--line); }
-.station { position: relative; display: grid; justify-items: center; gap: 0.5rem; cursor: pointer; font: 400 1.75rem/1.2 var(--font-sign), sans-serif; color: var(--muted); }
-.station input { appearance: none; width: 2rem; height: 2rem; margin: 0; border: 0.375rem solid var(--line); border-radius: 50%; background: var(--board); cursor: pointer; }
+.station::before { content: ''; position: absolute; left: 0; right: 0; top: 0.75rem; height: 0.5rem; background: var(--line); }
+.station { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.5rem; cursor: pointer; text-align: center; font: 400 1.5rem/1.2 var(--font-sign), sans-serif; color: var(--muted); }
+.station input { position: relative; appearance: none; width: 2rem; height: 2rem; margin: 0; border: 0.375rem solid var(--line); border-radius: 50%; background: var(--board); cursor: pointer; }
 .station input:checked { background: radial-gradient(var(--ink) 0 45%, var(--board) 50%); }
 .station:has(:checked) { color: var(--ink); }
 
@@ -87,9 +87,9 @@ legend { padding: 0; }
 /* 팝업 등록과 목록 */
 .days { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .picker { display: grid; gap: 0.75rem; }
-.picker-areas, .moves { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-.picker-areas label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
-.picker-areas input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--line); }
+.moves, .regions { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.regions label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
+.regions input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--line); }
 .page .moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .page .moves button { padding: 0; justify-self: stretch; }
 .picker .map { position: relative; margin: 0; }

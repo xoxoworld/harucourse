@@ -33,7 +33,7 @@ const DIRECTIONS = ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남
 /** 지도를 볼 수 없어도 위치를 알 수 있게 글로 쓴다. */
 export function fromStation(point: Point) {
   const area = areaAt(point)
-  if (!area) return '역에서 1km가 넘습니다.'
+  if (!area) return '고를 수 있는 동네의 역에서 먼 곳입니다.'
   const meters = Math.round(straightKm(area, point) * 100) * 10
   if (!meters) return area.station
   const east = (point.lng - area.lng) * Math.cos((area.lat * Math.PI) / 180)
