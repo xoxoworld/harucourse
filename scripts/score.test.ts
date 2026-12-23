@@ -90,6 +90,7 @@ test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () 
     unknownHours: { count: 1, of: 4 },
     filledStops: { count: 1, of: 4 },
     endsEarly: { count: 1, of: 2 },
+    longTravel: { count: 0, of: 2 },
     callsPerCourse: 1.5,
     seconds: { median: 3, p95: 4 },
     calls: 5,
@@ -100,7 +101,7 @@ test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () 
 test('잰 것이 없으면 비율이 모두 null이다', () => {
   expect(summarize([])).toEqual({
     conditions: 0, aiCourses: null, firstAnswersWrong: null, firstPicksWrong: null, firstIdle: null, firstKinds: {},
-    finalCoursesWrong: null, finalViolations: null, finalKinds: {}, unknownHours: null, filledStops: null, endsEarly: null,
+    finalCoursesWrong: null, finalViolations: null, finalKinds: {}, unknownHours: null, filledStops: null, endsEarly: null, longTravel: null,
     callsPerCourse: null, seconds: null, calls: 0, models: {},
   })
 })
@@ -108,4 +109,10 @@ test('잰 것이 없으면 비율이 모두 null이다', () => {
 test('AI 코스가 하나도 없어도 나누지 않는다', () => {
   expect(summarize([entry([ask(FIRST, BUSY)], [], 'sample')]))
     .toMatchObject({ aiCourses: { count: 0, of: 1 }, finalViolations: null, endsEarly: null, callsPerCourse: null, seconds: null })
+})
+
+test('이동 시간의 합이 하루의 3분의 1을 넘는 코스를 센다', () => {
+  const third = (request.end - request.start) / 3
+  const going = (minutes: number) => entry([ask(FIRST)], [stop('a', 720, 780, { travel: null }), stop('b', 780, 840, { travel: { mode: 'transit', minutes } })])
+  expect(summarize([going(third), going(third + 1)]).longTravel).toEqual({ count: 1, of: 2 })
 })

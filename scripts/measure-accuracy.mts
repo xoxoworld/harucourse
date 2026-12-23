@@ -1,8 +1,9 @@
 /**
  * AI의 첫 답과 최종 코스를 기록하고 채점한다. 이미 잰 조건은 다시 묻지 않는다.
- * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-accuracy.mts [묶음마다 잴 수. 0이면 채점만] [기록 이름]
+ * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-accuracy.mts [잴 수. 0이면 채점만] [기록 이름] [동네 id,…]
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { AREAS } from '../src/lib/areas'
 import type { CourseRequest, Taste } from '../src/lib/course-request'
 import { db } from '../src/server/db'
@@ -15,15 +16,19 @@ const MAX_CALLS = 250
 const DATES = ['2027-01-04', '2027-01-09', '2027-01-10', '2027-03-01'] // 월, 토, 일, 공휴일
 const HOURS = [[10, 14], [12, 19], [11, 21], [17, 22], [14, 18]]
 const TASTES: Taste[][] = [['food', 'cafe'], ['shopping', 'food'], ['culture', 'food', 'cafe'], ['shopping', 'food', 'cafe', 'culture']]
-const REQUESTS = AREAS.flatMap((area, a) => DATES.flatMap((date, d) => HOURS.map(([start, end], h): Omit<CourseRequest, 'note'> =>
+const only = process.argv[4]?.split(',')
+const REQUESTS = AREAS.filter(({ id }) => only?.includes(id) ?? true).flatMap((area, a) => DATES.flatMap((date, d) => HOURS.map(([start, end], h): Omit<CourseRequest, 'note'> =>
   ({ areaId: area.id, date, start: start * 60, end: end * 60, tastes: TASTES[(a + d + h) % 4] }))))
   .map((request, index): CourseRequest => ({ ...request, note: index % 3 ? '' : '조용하고 덜 걷는 코스' }))
 
 const limit = Number(process.argv[2] ?? REQUESTS.length)
-const all = REQUESTS.map((_, index) => index)
+// 조금만 재도 동네와 날짜와 시간이 고루 들어가게 섞는다.
+const PER_AREA = DATES.length * HOURS.length
+const turn = (index: number) => (index * 3) % PER_AREA
+const all = REQUESTS.map((_, index) => index).sort((a, b) => turn(a % PER_AREA) - turn(b % PER_AREA) || a - b)
 const SETS: Record<Entry['set'], number[]> = {
   flash: all.slice(0, limit),
-  live: all.filter((index) => index % 4 === 0).slice(0, limit),
+  live: all.filter((index) => index % 4 === 0).slice(0, Math.ceil(limit / 4)), // Helium은 하루 20번뿐이다
 }
 
 function readEntries(): Entry[] {
@@ -66,7 +71,8 @@ let stopped = ''
 
 async function measure(set: Entry['set'], helium: ReturnType<typeof model>, flash: ReturnType<typeof model>) {
   for (const index of SETS[set]) {
-    if (entries.some((entry) => entry.set === set && entry.index === index)) continue
+    // 동네가 늘면 번호가 바뀌므로 조건으로 찾는다.
+    if (entries.some((entry) => entry.set === set && isDeepStrictEqual(entry.request, REQUESTS[index]))) continue
     if (calls >= MAX_CALLS) stopped ||= `요청 ${MAX_CALLS}번을 채워 멈춥니다`
     if (stopped) return
     const asks: Ask[] = []
