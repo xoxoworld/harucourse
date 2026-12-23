@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import type { CourseRequest } from '../lib/course-request'
 import type { Candidate } from './candidates'
 import type { AskAi, Suggestion } from './gemini'
-import { planCourse } from './plan-course'
+import { FILL_REASON, planCourse } from './plan-course'
 
 const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 900, tastes: ['food'], note: '' }
 const place = (id: string, hoursText = '10:00~22:00'): Candidate => ({
@@ -38,19 +38,89 @@ test('갈 수 없는 곳이 있으면 이유를 붙여 한 번 더 묻는다', a
   expect(dropped).toEqual([])
 })
 
-test('두 시간 넘게 남으면 더 채우라고 한 번 묻고, 못 채워도 그대로 쓴다', async () => {
-  const day = { ...request, end: 1140 }
-  const ask = answers([pick(1), pick(2)], [pick(1), pick(2), pick(3)])
-  expect((await planCourse(day, candidates, ask)).stops).toHaveLength(3)
-  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toEqual([{ problem: '14:00에 끝나 300분이 남습니다. 갈 곳을 더 고르거나 더 오래 머뭅니다' }])
-  expect((await planCourse(day, candidates, answers([pick(1), pick(2)], new Error('시간 초과')))).stops).toHaveLength(2)
+const day = { ...request, start: 600, end: 1140 }
+const added = (stops: { placeId: string; reason: string }[]) => stops.filter(({ reason }) => reason === FILL_REASON).map(({ placeId }) => placeId)
+const at = (id: string, taste: Candidate['taste'], more: Partial<Candidate> = {}): Candidate => ({ ...place(id), taste, ...more })
+/** 북쪽으로 약 meters */
+const north = (meters: number) => ({ lat: 37.5446 + meters / 111_195 })
+
+test('두 시간 넘게 남으면 다시 묻지 않고 가까운 곳으로 채운다', async () => {
+  const ask = answers([pick(1), pick(2)])
+  const pool = [at('a', 'food'), at('b', 'cafe'), at('far', 'cafe', north(600)), at('near', 'cafe', north(200))]
+  const { stops, dropped } = await planCourse({ ...request, end: 1010 }, pool, ask)
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'near'])
+  expect(stops[2]).toMatchObject({ start: 844, end: 904, hours: 'open', reason: '남는 시간에 들르기 좋은 가까운 곳' })
+  expect(dropped).toEqual([])
 })
 
-test('여섯 곳을 채웠으면 시간이 남아도 다시 묻지 않는다', async () => {
-  const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => place(id))
-  const ask = answers(many.map((_, i) => ({ ...pick(i + 1), stayMinutes: 15 })))
-  await planCourse({ ...request, end: 1140 }, many, ask)
-  expect(ask).toHaveBeenCalledTimes(1)
+test('두 시간이 남으면 채우지 않는다', async () => {
+  const { stops } = await planCourse({ ...request, end: 960 }, [at('a', 'food'), at('b', 'cafe'), at('c', 'cafe')], answers([pick(1), pick(2)]))
+  expect(stops).toHaveLength(2)
+})
+
+test('멀어도 코스에 적게 나온 취향을 먼저 채운다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('c', 'cafe'), at('d', 'culture', north(600))]
+  expect(added((await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(2)]))).stops)).toEqual(['d'])
+})
+
+test('여덟 곳에서 멈춘다', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => at(`p${i}`, 'cafe'))
+  const { stops } = await planCourse({ ...request, start: 600, end: 1320 }, many, answers([1, 2, 3].map((n) => ({ ...pick(n), stayMinutes: 15 }))))
+  expect(stops).toHaveLength(8)
+  expect(added(stops)).toHaveLength(5)
+})
+
+test('저녁이 없으면 저녁 시간에 맛집을 넣고, 다른 시간에는 맛집을 더하지 않는다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'culture'), at('food1', 'food'), at('food2', 'food'), at('c', 'cafe'), at('d', 'culture')]
+  const long = { ...request, start: 900, end: 1320 }
+  // 15시에 시작해 17시에 저녁, 그다음은 맛집이 아닌 곳
+  const { stops } = await planCourse(long, pool, answers([pick(1), pick(2)]))
+  expect(stops.slice(2).map(({ taste, start }) => [taste, start])).toEqual([['food', 1020], ['cafe', 1080], ['culture', 1140]])
+})
+
+test('저녁 시간이 아니면 맛집이 있어도 다른 곳을 넣는다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('meal', 'food'), at('c', 'cafe')]
+  // 14시에 끝난 코스와 19시 40분에 끝난 코스
+  expect(added((await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(2)]))).stops)).toEqual(['c'])
+  const late = [pick(1), { ...pick(2), stayMinutes: 40 }]
+  expect(added((await planCourse({ ...request, start: 1080, end: 1320 }, pool, answers(late))).stops)).toEqual(['c'])
+})
+
+test('저녁 시간에는 코스에 없는 취향보다 맛집이 먼저다', async () => {
+  const pool = [at('lunch', 'food'), at('b', 'cafe'), at('c', 'culture'), at('dinner', 'food')]
+  const reply = [{ ...pick(1), stayMinutes: 120 }, { ...pick(2), stayMinutes: 180 }]
+  expect(added((await planCourse({ ...request, end: 1200 }, pool, answers(reply))).stops)).toEqual(['dinner'])
+})
+
+test('저녁 시간에 연 맛집이 없으면 다른 곳을 넣는다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'culture'), at('lunch', 'food', { hoursText: '11:00~15:00' }), at('c', 'cafe')]
+  expect(added((await planCourse({ ...request, start: 900, end: 1200 }, pool, answers([pick(1), pick(2)]))).stops)).toEqual(['c'])
+})
+
+test('맛집만 고르면 식사를 연달아 더하지 않는다', async () => {
+  const pool = ['a', 'b', 'c', 'd'].map((id) => at(id, 'food'))
+  expect((await planCourse({ ...request, start: 900, end: 1320 }, pool, answers([pick(1), pick(2)]))).stops).toHaveLength(2)
+})
+
+test('채울 곳이 없거나 영업시간을 모르면 일찍 끝낸다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('unknown', 'cafe', { hoursText: '문의' }), at('closed', 'cafe', { restText: '매주 월요일' })]
+  expect((await planCourse(day, pool, answers([pick(1), pick(2)]))).stops).toHaveLength(2)
+})
+
+test('AI가 골랐지만 뺀 곳은 다시 넣지 않는다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('late', 'cafe', { hoursText: '14:00~22:00' })]
+  // 처음에는 닫혀 있지만 채울 때는 열려 있다
+  const reply = [pick(3), pick(1), { ...pick(2), stayMinutes: 180 }]
+  const { stops, dropped } = await planCourse(day, pool, answers(reply, reply))
+  expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b'])
+  expect(dropped).toEqual([{ title: '가게 late', reason: 'closed' }])
+})
+
+test('다시 물은 답에도 채운다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('c', 'culture')]
+  const { stops } = await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(99)], [pick(1), pick(2)]))
+  expect(added(stops)).toEqual(['c'])
 })
 
 test('두 번째에도 어긋나면 장소가 많이 남은 쪽을 쓰고 뺀 곳을 알린다', async () => {
@@ -125,4 +195,10 @@ test('고정한 곳만 남은 답은 다시 묻고, 끝까지 새 곳이 없으�
   expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ problem: '고정하지 않은 곳을 하나 이상 넣습니다' })
   // 새로 고른 곳이 그 시각에 닫혀 있다
   await expect(planCourse(request, candidates, answers([pick(1), pick(2), pick(4)], [pick(1), pick(2), pick(4)]), both)).rejects.toThrow('새로 갈 곳')
+})
+
+test('채워도 고정한 곳의 순서와 머무는 시간은 그대로다', async () => {
+  const pool = [at('a', 'cafe'), at('b', 'cafe'), at('c', 'culture')]
+  const { stops } = await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(2)]), keep)
+  expect(stops).toMatchObject([{ placeId: 'a', end: 780 }, { placeId: 'b', start: 780, end: 825 }, { placeId: 'c', reason: FILL_REASON }])
 })

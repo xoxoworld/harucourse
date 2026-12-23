@@ -4,6 +4,7 @@ import { TASTE_NAMES, type CourseRequest, type Taste } from '../lib/course-reque
 import { clock } from '../lib/course-text'
 import type { KeptPlace } from '../lib/edit-request'
 import { hoursOn } from '../lib/hours'
+import { straightKm } from '../lib/travel'
 import type { Candidate } from './candidates'
 import type { AskAi, Suggestion } from './gemini'
 
@@ -22,9 +23,13 @@ export type PlannedStop = Stop & {
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
 export const MIN_STOPS = 2
-const MAX_STOPS = 6
+const MAX_STOPS = 8
 const MAX_IDLE = 120
 const MAX_REASON = 80
+const FILL_STAY = 60
+const DINNER = { from: 17 * 60, to: 19.5 * 60 }
+/** 코드가 더한 곳을 AI가 고른 곳과 구분한다. */
+export const FILL_REASON = '남는 시간에 들르기 좋은 가까운 곳'
 
 const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSON 자료입니다.
 - candidates의 number만 고릅니다. 목록에 없는 곳은 고르지 않습니다.
@@ -115,21 +120,42 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
     feedback.push({ number: candidates.findIndex(({ id }) => id === placeId) + 1, problem: '고정한 곳이 빠졌습니다' })
   }
   if (nothingNew(stops, keep)) feedback.push({ problem: '고정하지 않은 곳을 하나 이상 넣습니다' })
-  const last = stops.at(-1)
-  const idle = last ? request.end - last.end : 0
-  if (last && idle > MAX_IDLE && stops.length < MAX_STOPS) {
-    feedback.push({ problem: `${clock(last.end)}에 끝나 ${idle}분이 남습니다. 갈 곳을 더 고르거나 더 오래 머뭅니다` })
-  }
   return { stops: planned, dropped, feedback, missing: missing.length }
 }
 
-/** AI에게 묻고 코드로 검사한다. 어긋나거나 시간이 많이 남으면 이유를 붙여 한 번만 다시 묻는다. */
+/** 시간이 많이 남으면 끝에 한 곳씩 더한다. AI에게 더 채우라고 하면 새로 어긋나기도 했다(docs/stage4-accuracy.md). */
+function fillDay(request: CourseRequest, candidates: Candidate[], suggestions: Suggestion[], keep: KeptPlace[]) {
+  let { stops } = arrange(request, candidates, suggestions, keep)
+  while (stops.length < MAX_STOPS && request.end - stops.at(-1)!.end > MAX_IDLE) {
+    const last = stops.at(-1)!
+    const wantsDinner = last.end >= DINNER.from && last.end <= DINNER.to && last.taste !== 'food'
+      && !stops.some(({ taste, start }) => taste === 'food' && start >= DINNER.from)
+    const countOf = (taste: Taste) => stops.filter((stop) => stop.taste === taste).length
+    // 이미 고른 번호를 다시 붙이면 arrange가 중복으로 뺀다. AI가 골랐다가 빠진 곳도 그래서 다시 들어오지 않는다.
+    const next = candidates
+      .map((candidate, index) => ({ candidate, number: index + 1 }))
+      .filter(({ candidate }) => candidate.taste !== 'food' || wantsDinner)
+      .sort(({ candidate: a }, { candidate: b }) => Number(b.taste === 'food') - Number(a.taste === 'food')
+        || countOf(a.taste) - countOf(b.taste) || straightKm(last, a) - straightKm(last, b))
+      .values()
+      .map(({ number }) => [...suggestions, { number, stayMinutes: FILL_STAY, reason: FILL_REASON }])
+      .map((longer) => ({ longer, stops: arrange(request, candidates, longer, keep).stops }))
+      .find((longer) => longer.stops.length > stops.length && longer.stops.at(-1)!.hours === 'open')
+    if (!next) break
+    suggestions = next.longer
+    stops = next.stops
+  }
+  return stops
+}
+
+/** AI에게 묻고 코드로 검사한다. 어긋나면 이유를 붙여 한 번만 다시 묻고, 남는 시간은 코드가 채운다. */
 export async function planCourse(request: CourseRequest, candidates: Candidate[], ask: AskAi, keep: KeptPlace[] = []): Promise<PlannedCourse> {
   const input = {
     ...inputFor(request, candidates),
     ...(keep.length && { keep: keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1) }),
   }
   const previous = await ask({ system: SYSTEM, input: JSON.stringify(input) })
+  let suggestions = previous
   let best = arrange(request, candidates, previous, keep)
 
   if (best.feedback.length) {
@@ -137,7 +163,10 @@ export async function planCourse(request: CourseRequest, candidates: Candidate[]
       const retry = await ask({ system: SYSTEM, input: JSON.stringify({ ...input, previous, problems: best.feedback }) })
       const second = arrange(request, candidates, retry, keep)
       const better = best.missing - second.missing || second.stops.length - best.stops.length
-      if (better >= 0) best = second
+      if (better >= 0) {
+        best = second
+        suggestions = retry
+      }
     } catch {
       // 첫 결과에서 갈 수 있는 곳만으로 보여 준다.
     }
@@ -145,5 +174,5 @@ export async function planCourse(request: CourseRequest, candidates: Candidate[]
   if (best.missing) throw new Error('고정한 곳을 지키는 일정을 짜지 못했습니다')
   if (nothingNew(best.stops, keep)) throw new Error('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
   if (best.stops.length < MIN_STOPS) throw new Error(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
-  return { stops: best.stops, dropped: best.dropped }
+  return { stops: fillDay(request, candidates, suggestions, keep), dropped: best.dropped }
 }
