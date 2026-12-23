@@ -48,11 +48,21 @@ async function sampleCourse(request: CourseRequest, reason: string): Promise<Cou
   return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
 
-/** 한도 안에서 AI로 짠다. 안 되면 화면에 보여 줄 이유를 돌려준다. findPool은 후보나 이유를 준다. */
+type Pool = { candidates: Candidate[]; breaks: Candidate[] }
+
+/** 고른 취향의 후보와, 같은 취향이 이어질 때 끼울 명소를 한 번에 찾는다. */
+async function findPool(request: CourseRequest, userId: Options['userId'], skip: string[] = []): Promise<Pool> {
+  const found = await findCandidates({ ...request, tastes: [...new Set([...request.tastes, 'culture' as const])] }, { userId })
+  const chosen = ({ taste }: Candidate) => request.tastes.includes(taste)
+  const usable = found.filter(({ id }) => !skip.includes(id))
+  return { candidates: usable.filter(chosen), breaks: usable.filter((place) => !chosen(place)) }
+}
+
+/** 한도 안에서 AI로 짠다. 안 되면 화면에 보여 줄 이유를 돌려준다. readPool은 후보나 이유를 준다. */
 async function planWithAi(
   request: CourseRequest,
   { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options,
-  findPool: () => Promise<Candidate[] | string>,
+  readPool: () => Promise<Pool | string>,
   keep?: KeptPlace[],
 ): Promise<{ course: PlannedCourse } | { reason: string }> {
   const unavailable = '지금은 AI로 만들 수 없어'
@@ -61,8 +71,9 @@ async function planWithAi(
   if (!(await takeUsage(personKey(ip, salt), PER_PERSON, now))) return { reason: '오늘 만들 수 있는 횟수를 모두 썼습니다.' }
 
   // 장소를 모두 읽으므로 한도를 확인한 뒤에 부른다.
-  const candidates = await findPool()
-  if (typeof candidates === 'string') return { reason: candidates }
+  const pool = await readPool()
+  if (typeof pool === 'string') return { reason: pool }
+  const { candidates, breaks } = pool
   if (candidates.length < MIN_STOPS) return { reason: TOO_FEW }
 
   const counted = (model: AskAi): AskAi => async (prompt) => {
@@ -88,7 +99,7 @@ async function planWithAi(
     return counted(backup ?? ask)(prompt)
   }
   try {
-    return { course: await planCourse(request, candidates, countedAsk, keep) }
+    return { course: await planCourse(request, candidates, countedAsk, keep, breaks) }
   } catch (error) {
     if (error instanceof DailyLimitError) return { reason: '오늘 준비된 AI 사용량이 모두 찼습니다.' }
     console.error('코스 만들기 실패:', error instanceof Error ? error.message : error)
@@ -99,9 +110,9 @@ async function planWithAi(
 export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
   let hadPopup = false
   const result = await planWithAi(request, options, async () => {
-    const candidates = await findCandidates(request, { userId: options.userId })
-    hadPopup = candidates.some(({ taste }) => taste === 'popup')
-    return candidates
+    const pool = await findPool(request, options.userId)
+    hadPopup = pool.candidates.some(({ taste }) => taste === 'popup')
+    return pool
   })
   if (!('course' in result)) return sampleCourse(request, result.reason)
   const missed = request.tastes.includes('popup') && !result.course.stops.some(({ taste }) => taste === 'popup')
@@ -118,12 +129,12 @@ export async function remakeCourse(
 ): Promise<{ ok: true; course: PlannedCourse } | { ok: false; message: string }> {
   const keptIds = keep.map(({ placeId }) => placeId)
   const { userId } = options
-  const findPool = async () => {
+  const readPool = async () => {
     const kept = await findPlaces(keptIds, userId ? { userId, date: request.date } : undefined)
     if (kept.length < keep.length) return '고정한 곳의 정보가 없어져'
-    const others = (await findCandidates(request, { userId })).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
-    return others.length ? [...kept, ...others] : TOO_FEW
+    const { candidates, breaks } = await findPool(request, userId, [...keptIds, ...avoid])
+    return candidates.length ? { candidates: [...kept, ...candidates], breaks } : TOO_FEW
   }
-  const result = await planWithAi(request, options, findPool, keep)
+  const result = await planWithAi(request, options, readPool, keep)
   return 'course' in result ? { ok: true, course: result.course } : { ok: false, message: `${result.reason} 지금 코스를 그대로 둡니다.` }
 }

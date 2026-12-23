@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import type { CourseRequest } from '../lib/course-request'
 import type { Candidate } from './candidates'
 import type { AskAi, Suggestion } from './gemini'
-import { FILL_REASON, planCourse } from './plan-course'
+import { BREAK_REASON, FILL_REASON, planCourse } from './plan-course'
 
 const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 900, tastes: ['food'], note: '' }
 const place = (id: string, hoursText = '10:00~22:00'): Candidate => ({
@@ -201,4 +201,39 @@ test('채워도 고정한 곳의 순서와 머무는 시간은 그대로다', as
   const pool = [at('a', 'cafe'), at('b', 'cafe'), at('c', 'culture')]
   const { stops } = await planCourse({ ...request, end: 1000 }, pool, answers([pick(1), pick(2)]), keep)
   expect(stops).toMatchObject([{ placeId: 'a', end: 780 }, { placeId: 'b', start: 780, end: 825 }, { placeId: 'c', reason: FILL_REASON }])
+})
+
+const short = (number: number): Suggestion => ({ ...pick(number), stayMinutes: 15 })
+const plan = (pool: Candidate[], breaks: Candidate[], reply: Suggestion[], end = 1000) =>
+  planCourse({ ...request, end }, pool, answers(reply, reply), [], breaks)
+
+test('같은 취향이 두 곳 이어지면 코스에 더 많이 나온 취향이라도 다른 취향을 먼저 채운다', async () => {
+  const pool = [at('c1', 'culture'), at('c2', 'cafe'), at('c3', 'culture'), at('c4', 'culture'), at('c5', 'cafe'), at('c6', 'cafe'), at('c7', 'cafe'), at('c8', 'culture')]
+  // 전시 3곳 뒤에 카페 2곳
+  const { stops } = await plan(pool, [], [1, 3, 4, 2, 5].map(short), 970)
+  expect(added(stops)).toEqual(['c8'])
+})
+
+test('고른 취향이 두 곳 이어지면 고르지 않은 명소를 한 곳 끼우고 이유를 구분한다', async () => {
+  const pool = ['a', 'b', 'c', 'd', 'e'].map((id) => at(id, 'cafe'))
+  const { stops } = await plan(pool, [at('m1', 'culture', north(300)), at('m2', 'culture')], [pick(1), pick(2)], 1200)
+  expect(stops.slice(2).map(({ placeId, reason }) => [placeId, reason])).toEqual([['m2', BREAK_REASON], ['c', FILL_REASON], ['d', FILL_REASON], ['m1', BREAK_REASON]])
+})
+
+test('이어지지 않으면 고르지 않은 명소를 넣지 않는다', async () => {
+  const { stops } = await plan([at('a', 'food'), at('b', 'cafe'), at('c', 'cafe')], [at('m', 'culture')], [pick(1), pick(2)])
+  expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'c'])
+  // 고른 취향에 더 갈 곳이 없어도 마찬가지다
+  expect((await plan([at('a', 'food'), at('b', 'cafe')], [at('m', 'culture')], [pick(1), pick(2)])).stops).toHaveLength(2)
+})
+
+test('끼울 곳이 없으면 일찍 끝내지 않고 같은 취향으로 채운다', async () => {
+  const closed = at('m', 'culture', { restText: '매주 월요일' })
+  expect(added((await plan(['a', 'b', 'c'].map((id) => at(id, 'cafe')), [closed], [pick(1), pick(2)])).stops)).toEqual(['c'])
+})
+
+test('AI가 후보에 없는 번호를 골라도 끼울 명소로 읽지 않는다', async () => {
+  const pool = [at('a', 'food'), at('b', 'cafe'), at('c', 'cafe')]
+  const { stops } = await plan(pool, [at('m', 'culture')], [pick(1), pick(4), pick(2)])
+  expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'c'])
 })

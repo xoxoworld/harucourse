@@ -74,3 +74,12 @@ test('API: 잘못된 요청 400, AI 없음 409, DB 멈춤 503', async () => {
   vi.spyOn(db, '$queryRaw').mockRejectedValue(new Error('연결 끊김'))
   expect((await post(body)).status).toBe(503)
 })
+
+test('다시 짤 때 바꾸려던 명소는 다시 끼우지 않는다', async () => {
+  const museum = { typeId: 14, categoryCode: 'VE070100' }
+  await db.place.createMany({ data: [{ ...row('5', '싫은 미술관'), ...museum }, { ...row('6', '새 미술관'), ...museum }] })
+  const result = await remakeCourse({ ...value, request: { ...request, end: 1320 }, avoid: ['3', '5'] }, { ...options, ask: all })
+  const titles = result.ok ? result.course.stops.map(({ title }) => title) : []
+  expect(titles).toContain('새 미술관')
+  expect(titles).not.toContain('싫은 미술관')
+})
