@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { TASTE_NAMES } from '../lib/course-request'
-import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, travelText } from '../lib/course-text'
+import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, travelText, untilText } from '../lib/course-text'
 import type { PlannedStop } from '../server/plan-course'
 
 type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; selected: boolean; onSelect: () => void; children?: ReactNode }
@@ -21,6 +21,7 @@ export function StopItem({ ref, stop, previous, number, selected, onSelect, chil
         <h2>{stop.title}</h2>
         <p className="facts">
           <span>{TASTE_NAMES[stop.taste]}</span>
+          {stop.until && <span>{untilText(stop.until)}</span>}
           <span className={stop.hours === 'open' && stop.restKnown ? 'known' : 'unsure'}>{hoursLabel(stop)}</span>
         </p>
         {stop.reason && <p>{stop.reason}</p>}

@@ -52,6 +52,7 @@ export function getAuth() {
   return (auth ??= create(env as AuthEnv))
 }
 
+/** 로그인 쿠키가 없으면 DB를 읽지 않는다. */
 export async function getUser(headers: Headers): Promise<{ id: string; name: string } | null> {
   const session = await getAuth()?.api.getSession({ headers })
   return session ? { id: session.user.id, name: session.user.name } : null

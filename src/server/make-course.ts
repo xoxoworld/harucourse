@@ -8,7 +8,7 @@ import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
 /** backup은 ask가 바쁘거나 늦을 때 묻는 모델 */
-type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number }
+type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number; userId?: string | null }
 
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
@@ -93,7 +93,7 @@ async function planWithAi(
 }
 
 export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
-  const result = await planWithAi(request, options, () => findCandidates(request))
+  const result = await planWithAi(request, options, () => findCandidates(request, { userId: options.userId }))
   return 'course' in result ? { source: 'ai', notice: null, ...result.course } : sampleCourse(request, result.reason)
 }
 
@@ -103,10 +103,11 @@ export async function remakeCourse(
   options: Options,
 ): Promise<{ ok: true; course: PlannedCourse } | { ok: false; message: string }> {
   const keptIds = keep.map(({ placeId }) => placeId)
+  const { userId } = options
   const findPool = async () => {
-    const kept = await findPlaces(keptIds)
+    const kept = await findPlaces(keptIds, userId ? { userId, date: request.date } : undefined)
     if (kept.length < keep.length) return '고정한 곳의 정보가 없어져'
-    const others = (await findCandidates(request)).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
+    const others = (await findCandidates(request, { userId })).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
     return others.length ? [...kept, ...others] : TOO_FEW
   }
   const result = await planWithAi(request, options, findPool, keep)

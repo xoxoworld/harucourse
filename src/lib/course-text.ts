@@ -20,6 +20,9 @@ export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id 
 
 export const dayText = (date: string) => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date))
 
+/** '2026-12-28'을 "12/28까지"로 */
+export const untilText = (until: string) => `${until.split('-').slice(1).map(Number).join('/')}까지`
+
 export const savedText = (at: Date) =>
   `${new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(at)}에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.`
 

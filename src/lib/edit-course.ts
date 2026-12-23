@@ -1,12 +1,12 @@
 import type { PlannedStop } from '../server/plan-course'
 import { buildCourse, type Problem } from './course'
 
-export type EditPlace = Pick<PlannedStop, 'placeId' | 'title' | 'address' | 'taste' | 'lat' | 'lng' | 'hoursText' | 'restText' | 'reason'> & {
+export type EditPlace = Pick<PlannedStop, 'placeId' | 'title' | 'address' | 'taste' | 'lat' | 'lng' | 'hoursText' | 'restText' | 'reason' | 'until'> & {
   stayMinutes: number
 }
 
-export const toEditPlace = ({ placeId, title, address, taste, lat, lng, hoursText, restText, reason, start, end }: PlannedStop): EditPlace =>
-  ({ placeId, title, address, taste, lat, lng, hoursText, restText, reason, stayMinutes: end - start })
+export const toEditPlace = ({ placeId, title, address, taste, lat, lng, hoursText, restText, reason, until, start, end }: PlannedStop): EditPlace =>
+  ({ placeId, title, address, taste, lat, lng, hoursText, restText, reason, until, stayMinutes: end - start })
 
 /** 순서대로 시각을 다시 매긴다. 한 곳이라도 갈 수 없으면 조용히 빼지 않고 이유를 돌려준다. */
 export function reschedule(
@@ -19,8 +19,8 @@ export function reschedule(
   return {
     ok: true,
     stops: stops.map((stop) => {
-      const { title, address, taste, lat, lng, hoursText, restText, reason } = byId.get(stop.placeId)!
-      return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason }
+      const { title, address, taste, lat, lng, hoursText, restText, reason, until } = byId.get(stop.placeId)!
+      return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason, until }
     }),
   }
 }

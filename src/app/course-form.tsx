@@ -63,7 +63,7 @@ export function CourseForm({ headingRef, first, last, pending, error, onMake }: 
 
       <fieldset className="tastes">
         <legend>취향</legend>
-        {TASTES.map((taste) => (
+        {TASTES.filter((taste) => taste !== 'popup').map((taste) => (
           <label key={taste}>
             <input type="checkbox" name="taste" value={taste} defaultChecked={taste === 'food' || taste === 'cafe'} />
             <span>{TASTE_NAMES[taste]}</span>

@@ -9,12 +9,12 @@ const toEditPlace = ({ id, ...place }: Candidate, stayMinutes: number): EditPlac
 
 /** 그 자리에 넣어도 뒤 일정까지 지킬 수 있는 곳을 덜 이동하는 순서로 준다. */
 export async function findAlternatives(
-  { request, start, places, index }: { request: CourseRequest; start: number; places: KeptPlace[]; index: number },
+  { request, start, places, index, userId }: { request: CourseRequest; start: number; places: KeptPlace[]; index: number; userId?: string | null },
 ): Promise<EditPlace[]> {
-  const known = await findPlaces(places.map(({ placeId }) => placeId))
+  const known = await findPlaces(places.map(({ placeId }) => placeId), userId ? { userId, date: request.date } : undefined)
   if (known.length < places.length) return []
   const current = known.map((place, i) => toEditPlace(place, places[i].stayMinutes))
-  const candidates = await findCandidates({ ...request, tastes: [current[index].taste] })
+  const candidates = await findCandidates({ ...request, tastes: [current[index].taste] }, { userId })
 
   return candidates
     .filter(({ id }) => !places.some(({ placeId }) => placeId === id))

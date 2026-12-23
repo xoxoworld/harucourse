@@ -38,3 +38,9 @@ test('move는 원래 목록을 건드리지 않는다', () => {
   expect(move(items, 0, 1)).toEqual(['b', 'a', 'c'])
   expect(items).toEqual(['a', 'b', 'c'])
 })
+
+test('팝업이 끝나는 날은 장소를 따라가고, 다른 곳에는 생기지 않는다', () => {
+  const stops = stopsOf([{ ...place('a'), until: '2027-01-10' }, place('b')])
+  expect(stops.map(({ until }) => until)).toEqual(['2027-01-10', undefined])
+  expect(stops.map(toEditPlace).map(({ until }) => until)).toEqual(['2027-01-10', undefined])
+})

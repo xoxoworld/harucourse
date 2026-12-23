@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { AREAS, type Area } from './areas'
 
-export const TASTES = ['shopping', 'food', 'cafe', 'culture'] as const
+export const TASTES = ['shopping', 'food', 'cafe', 'culture', 'popup'] as const
 export type Taste = (typeof TASTES)[number]
-export const TASTE_NAMES: Record<Taste, string> = { shopping: '쇼핑', food: '맛집', cafe: '카페', culture: '전시·명소' }
+export const TASTE_NAMES: Record<Taste, string> = { shopping: '쇼핑', food: '맛집', cafe: '카페', culture: '전시·명소', popup: '팝업' }
 
 export const FIRST_START = 10 * 60
 export const LAST_END = 24 * 60

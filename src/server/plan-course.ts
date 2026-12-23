@@ -16,6 +16,8 @@ export type PlannedStop = Stop & {
   hoursText: string | null
   restText: string | null
   reason: string
+  /** 팝업이 끝나는 날. 다른 장소와 예전에 저장한 코스에는 없다. */
+  until?: string
 }
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
@@ -95,9 +97,9 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   )
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]))
   const planned: PlannedStop[] = stops.map((stop) => {
-    const { title, address, taste, lat, lng, hoursText, restText } = byId.get(stop.placeId)!
+    const { title, address, taste, lat, lng, hoursText, restText, until } = byId.get(stop.placeId)!
     const reason = safeReason(suggestions.find(({ number }) => idOf(number) === stop.placeId)!.reason)
-    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason }
+    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason, until }
   })
   const dropped = problems.flatMap(({ placeId, reason }) => {
     const place = byId.get(placeId)
