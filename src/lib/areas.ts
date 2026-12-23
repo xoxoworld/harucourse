@@ -1,3 +1,5 @@
+import { straightKm, type Point } from './travel'
+
 /** 0단계에서 확인한 동네. 좌표는 성수역, 홍대입구역, 종로3가역. */
 export const AREAS = [
   { id: 'seongsu', name: '성수', lat: 37.5446, lng: 127.0557 },
@@ -6,3 +8,8 @@ export const AREAS = [
 ] as const
 
 export type Area = (typeof AREAS)[number]
+
+/** 역에서 이 안에 있는 곳만 코스에 넣는다. */
+export const RADIUS_KM = 1
+
+export const areaAt = (point: Point): Area | undefined => AREAS.find((area) => straightKm(area, point) <= RADIUS_KM)

@@ -54,6 +54,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   courses       SavedCourse[]
+  popups        Popup[]
 
   @@map("users")
 }
@@ -123,4 +124,26 @@ model SavedCourse {
 
   @@index([userId, updatedAt])
   @@map("saved_courses")
+}
+
+/// 사용자가 등록한 팝업. 등록한 사람의 코스에만 들어간다.
+model Popup {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  lat       Float
+  lng       Float
+  /// YYYY-MM-DD, 두 날을 모두 포함한다.
+  firstDay  String   @map("first_day")
+  lastDay   String   @map("last_day")
+  /// 0시부터 지난 분. 둘 다 있거나 둘 다 없다.
+  opens     Int?     @map("opens_minute")
+  closes    Int?     @map("closes_minute")
+  /// "내 팝업"에서만 보인다. 코스에 넣지 않는다.
+  url       String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("popups")
 }

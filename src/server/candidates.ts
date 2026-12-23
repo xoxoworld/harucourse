@@ -1,4 +1,4 @@
-import { AREAS } from '../lib/areas'
+import { AREAS, RADIUS_KM } from '../lib/areas'
 import { MIN_STAY, type CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { hoursOn } from '../lib/hours'
@@ -8,7 +8,6 @@ import { db } from './db'
 
 export type Candidate = CoursePlace & { taste: Taste; address: string }
 
-const RADIUS_KM = 1
 const PER_TASTE = 20
 
 function tasteOf({ typeId, categoryCode }: { typeId: number; categoryCode: string }): Taste {
