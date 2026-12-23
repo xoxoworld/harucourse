@@ -118,6 +118,7 @@ test('로그인하고 저장한 뒤 고치고, 내 코스에 다녀와도 다시
   const items = await open(page)
   await save(page).click()
   await expect(said(page)).toHaveText('저장했습니다.')
+  await items.nth(1).locator('summary').click()
   await page.getByRole('button', { name: '성수연방 앞으로' }).click()
   await page.getByRole('link', { name: '내 코스에서 보기' }).click()
   await expect(page).toHaveURL(`/courses/${id}`)

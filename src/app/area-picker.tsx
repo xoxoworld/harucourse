@@ -2,7 +2,7 @@
 
 import { AREAS, REGIONS, type Area } from '../lib/areas'
 
-/** 권역을 고르면 그 권역의 동네가 노선처럼 서쪽 역부터 나온다. */
+/** 권역을 고르면 그 권역의 동네가 노선처럼 서쪽 역부터 나오고, 세 역마다 꺾인다. */
 export function AreaPicker({ area, onChange }: { area: Area; onChange: (area: Area) => void }) {
   const inRegion = (region: Area['region']) => AREAS.filter((each) => each.region === region)
   return (

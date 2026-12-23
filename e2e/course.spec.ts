@@ -39,7 +39,7 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   await expect(items.nth(1)).toContainText('약 8분')
   await expect(items.nth(1)).toContainText('휴무일 미확인')
   await expect(items.nth(2)).toContainText('영업시간 미확인')
-  await items.nth(2).getByText('영업시간 안내').click()
+  await items.nth(2).locator('summary').click()
   await expect(items.nth(2).getByText('휴무일: 매주 월요일-수요일')).toBeVisible()
   await expect(page.getByText('영업시간이 맞지 않아 뺀 곳: 뚝섬미술관')).toBeVisible()
   await expect(page.getByText('장소 정보: 한국관광공사 TourAPI')).toBeVisible()
@@ -49,6 +49,55 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   await expect(page.getByRole('heading', { name: '하루코스' })).toBeFocused()
   await expect(page.getByRole('radio', { name: '안국' })).toBeChecked()
   await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
+})
+
+test('장소는 접혀 있고, 주의와 고정은 접혀 있어도 보인다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const item = page.getByRole('list', { name: '일정' }).getByRole('listitem').nth(1)
+  const pin = item.getByRole('button', { name: '성수연방 고정' })
+  await expect(item.getByText('휴무일 미확인')).toBeVisible()
+  await expect(pin).toBeHidden()
+  await item.locator('summary').press('Enter')
+  await pin.click()
+  await item.locator('summary').press('Enter')
+  await expect(pin).toBeHidden()
+  await expect(item.getByText('고정함')).toBeVisible()
+})
+
+test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 없어도 일정이 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: Array.from({ length: 8 }, (_, i) => ({ ...course.stops[0], placeId: String(i), title: `가게${i}` })) } }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const box = async (name: '지도' | '일정') => (await page.getByRole(name === '지도' ? 'region' : 'list', { name }).boundingBox())!
+  expect((await box('지도')).x).toBeGreaterThanOrEqual((await box('일정')).x + (await box('일정')).width)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
+  expect((await box('지도')).y).toBe(16)
+  await blockMap(page)
+  await page.reload()
+  await makeButton(page).click()
+  await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '가게0' })).toBeVisible()
+})
+
+test('노선은 세 역마다 꺾여 이어진다', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('radio', { name: '도심' }).check()
+  const at = await page.locator('.station').evaluateAll((all) => all.map((el) => { const { x, y } = el.getBoundingClientRect(); return [Math.round(x), Math.round(y)] }))
+  expect([at[3][0], at[4][0], at[5][0], at[6][0]]).toEqual([at[2][0], at[1][0], at[0][0], at[0][0]])
+  expect(at[3][1]).toBe(at[5][1])
+  // 꺾인 선의 아래 끝이 다음 줄의 선과 맞는다.
+  const ends = await page.locator('.station').evaluateAll(([, , third, fourth]) => {
+    const line = (el: Element, pseudo: string) => { const { top, height } = getComputedStyle(el, pseudo); return el.getBoundingClientRect().top + parseFloat(top) + parseFloat(height) }
+    return [line(third, '::after'), line(fourth, '::before')].map(Math.round)
+  })
+  expect(ends[0]).toBe(ends[1])
+  expect(at[6][1]).toBeGreaterThan(at[5][1])
 })
 
 test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
