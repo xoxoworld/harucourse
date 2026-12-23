@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, untilText } from './course-text'
+import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, fromStation, untilText } from './course-text'
 
 test('시각', () => {
   expect([0, 725, 1440, 1500].map(clock)).toEqual(['00:00', '12:05', '24:00', '다음날 01:00'])
@@ -31,4 +31,15 @@ test('갈 수 없는 이유를 말한다', () => {
 test('팝업이 끝나는 날', () => {
   expect(untilText('2026-12-28')).toBe('12/28까지')
   expect(untilText('2027-01-04')).toBe('1/4까지')
+})
+
+test('역에서 얼마나 떨어졌는지', () => {
+  const at = (north: number, east: number) =>
+    fromStation({ lat: 37.5446 + north / 111_195, lng: 127.0557 + east / (111_195 * Math.cos((37.5446 * Math.PI) / 180)) })
+  expect(at(0, 0)).toBe('성수역')
+  expect(at(100, 0)).toBe('성수역에서 북쪽으로 약 100m')
+  expect([[50, 50], [0, 50], [-50, 50], [-50, 0], [-50, -50], [0, -50], [50, -50]].map(([north, east]) => at(north, east).split(' ')[1]))
+    .toEqual(['북동쪽으로', '동쪽으로', '남동쪽으로', '남쪽으로', '남서쪽으로', '서쪽으로', '북서쪽으로'])
+  expect(at(1010, 0)).toBe('역에서 1km가 넘습니다.')
+  expect(fromStation({ lat: 37.5568, lng: 126.9237 })).toBe('홍대입구역')
 })

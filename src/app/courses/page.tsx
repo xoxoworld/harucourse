@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: '내 코스 | 하루코스' }
 
 async function Courses() {
   const user = await getUser(await headers())
-  if (!user) return <SignInPrompt />
+  if (!user) return <SignInPrompt>저장한 코스를 보려면 로그인하세요.</SignInPrompt>
   const courses = await listCourses(user.id)
   if (!courses.length) return <p>저장한 코스가 없습니다.</p>
   return (
@@ -34,6 +34,7 @@ export default function CoursesPage() {
     <main className="page">
       <h1 className="sign">내 코스</h1>
       <Suspense fallback={<p>불러오는 중입니다.</p>}><Courses /></Suspense>
+      <p><Link href="/popups">내 팝업</Link></p>
       <p><Link href="/">코스 만들기</Link></p>
     </main>
   )

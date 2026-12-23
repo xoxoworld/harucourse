@@ -62,7 +62,7 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     <>
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
       <div hidden={!!made}>
-        <CourseForm headingRef={formHeading} first={first} last={last} pending={pending} error={error} onMake={make} />
+        <CourseForm headingRef={formHeading} first={first} last={last} pending={pending} error={error} account={account} onMake={make} />
       </div>
       {made && <CourseView {...made} account={account} onBack={back} />}
     </>

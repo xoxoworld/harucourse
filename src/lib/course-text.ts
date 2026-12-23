@@ -1,6 +1,6 @@
 import type { Problem, Stop } from './course'
-import { AREAS, type Area } from './areas'
-import type { Travel } from './travel'
+import { areaAt, AREAS, type Area } from './areas'
+import { straightKm, type Point, type Travel } from './travel'
 
 /** 0시부터 지난 분을 "14:30"으로. 자정을 넘으면 "다음날 01:00". */
 export function clock(minutes: number) {
@@ -19,6 +19,18 @@ export const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '�
 export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id === areaId)!.name} 하루코스`
 
 export const dayText = (date: string) => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(date))
+
+const DIRECTIONS = ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽']
+/** 지도를 볼 수 없어도 위치를 알 수 있게 글로 쓴다. */
+export function fromStation(point: Point) {
+  const area = areaAt(point)
+  if (!area) return '역에서 1km가 넘습니다.'
+  const meters = Math.round(straightKm(area, point) * 100) * 10
+  if (!meters) return area.station
+  const east = (point.lng - area.lng) * Math.cos((area.lat * Math.PI) / 180)
+  const turn = Math.round(Math.atan2(east, point.lat - area.lat) / (Math.PI / 4))
+  return `${area.station}에서 ${DIRECTIONS[(turn + 8) % 8]}으로 약 ${meters}m`
+}
 
 /** '2026-12-28'을 "12/28까지"로 */
 export const untilText = (until: string) => `${until.split('-').slice(1).map(Number).join('/')}까지`
