@@ -69,7 +69,10 @@ export async function importPlaces(api: TourApi, { maxDetails }: { maxDetails: n
     gone: false,
     OR: [{ detailModifiedTime: null, contentId: { in: worthDetail(listed) } }, { detailModifiedTime: { not: { equals: db.place.fields.modifiedTime } } }],
   }
-  const waiting = await db.place.findMany({ where: needsDetail, orderBy: { contentId: 'asc' }, take: maxDetails })
+  // 며칠에 나눠 받을 때 맛집과 전시가 먼저 채워지게 쇼핑을 뒤로 보낸다.
+  const waiting = (await db.place.findMany({ where: needsDetail, orderBy: { contentId: 'asc' } }))
+    .sort((a, b) => Number(a.typeId === SHOPPING) - Number(b.typeId === SHOPPING))
+    .slice(0, maxDetails)
   await forEachConcurrently(waiting, async ({ contentId, typeId, modifiedTime }) => {
     const detail = await api.detail(contentId, typeId)
     await db.place.update({ where: { contentId }, data: { ...detail, detailModifiedTime: modifiedTime } })

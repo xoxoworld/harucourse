@@ -1,4 +1,4 @@
-import { AREAS } from '../lib/areas'
+import { areaAt, AREAS } from '../lib/areas'
 import { MIN_STAY, type CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
@@ -10,6 +10,8 @@ import { db } from './db'
 export type Candidate = CoursePlace & { taste: Taste; address: string; until?: string }
 
 const PER_TASTE = 20
+/** 넓은 동네에서 한 취향이 이보다 적을 때만 이웃 동네의 장소로 메운다. */
+const ENOUGH = 5
 const KM_PER_DEGREE = 111.195
 
 function tasteOf({ typeId, categoryCode }: { typeId: number; categoryCode: string }): Taste {
@@ -77,5 +79,12 @@ export async function findCandidates(
     .sort((a, b) => Number(!a.hours) - Number(!b.hours) || a.order - b.order)
     .map(({ candidate }) => candidate)
 
-  return request.tastes.flatMap((taste) => open.filter((place) => place.taste === taste).slice(0, PER_TASTE))
+  // 반경이 넓으면 유명한 이웃 동네의 장소가 더 많아진다. 건대를 골랐는데 성수 코스가 나왔다.
+  const isOwn = (place: Candidate) => radiusKm <= 1 || place.taste === 'popup' || areaAt(place)?.id === area.id
+  return request.tastes.flatMap((taste) => {
+    const fit = open.filter((place) => place.taste === taste)
+    const own = fit.filter(isOwn)
+    const others = fit.filter((place) => !isOwn(place)).slice(0, Math.max(0, ENOUGH - own.length))
+    return [...own, ...others].slice(0, PER_TASTE)
+  })
 }

@@ -88,3 +88,25 @@ test('반경이 넓은 동네는 먼 곳도 넣고, 그 둘레만 읽는다', as
   expect(read.map(({ contentId }) => contentId)).not.toContain('seongsu')
   find.mockRestore()
 })
+
+test('반경이 넓은 동네는 자기 장소부터 쓰고, 다섯 곳이 안 될 때만 이웃 동네의 장소로 메운다', async () => {
+  const near = (id: string) => { const { lat, lng } = AREAS.find((area) => area.id === id)!; return { lat, lng } }
+  const cafe = { categoryCode: 'FD050100' }
+  for (let i = 0; i < 6; i += 1) {
+    await save(`own${i}`, near('konkuk'))
+    await save(`food${i}`)
+    await save(`cafe${i}`, cafe)
+  }
+  await save('owncafe', { ...cafe, ...near('konkuk') })
+  expect(await ids({ areaId: 'konkuk', tastes: ['food'] })).toEqual(['own0', 'own1', 'own2', 'own3', 'own4', 'own5'])
+  const cafes = await ids({ areaId: 'konkuk', tastes: ['cafe'] })
+  expect(cafes).toHaveLength(5)
+  expect(cafes).toContain('owncafe')
+})
+
+test('반경이 1km인 동네는 이웃과 겹치는 곳도 똑같이 쓴다', async () => {
+  const [jongno, anguk] = ['jongno', 'anguk'].map((id) => AREAS.find((area) => area.id === id)!)
+  for (let i = 0; i < 6; i += 1) await save(`own${i}`, { lat: jongno.lat, lng: jongno.lng })
+  await save('anguk', { lat: anguk.lat, lng: anguk.lng })
+  expect(await ids({ areaId: 'jongno' })).toContain('anguk')
+})

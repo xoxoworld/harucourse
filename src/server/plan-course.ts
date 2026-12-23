@@ -139,11 +139,14 @@ function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candid
     /** 같은 취향이 두 곳 이어졌으면 다른 취향, 끼울 곳, 같은 취향 순서로 본다. */
     const rank = ({ candidate, number }: { candidate: Candidate; number: number }) =>
       repeats && candidate.taste === last.taste ? 2 : number > candidates.length ? 1 : 0
+    const brand = (title: string) => title.split(' ')[0]
+    /** 같은 체인점의 다른 지점 */
+    const visited = ({ taste, title }: Candidate) => taste === 'shopping' && stops.some((stop) => stop.taste === taste && brand(stop.title) === brand(title))
     const countOf = (taste: Taste) => stops.filter((stop) => stop.taste === taste).length
     // 이미 고른 번호를 다시 붙이면 arrange가 중복으로 뺀다. AI가 골랐다가 빠진 곳도 그래서 다시 들어오지 않는다.
     const next = pool
       .map((candidate, index) => ({ candidate, number: index + 1 }))
-      .filter(({ candidate, number }) => (candidate.taste !== 'food' || wantsDinner) && (number <= candidates.length || repeats))
+      .filter(({ candidate, number }) => (candidate.taste !== 'food' || wantsDinner) && (number <= candidates.length || repeats) && !visited(candidate))
       .sort((x, y) => rank(x) - rank(y) || Number(y.candidate.taste === 'food') - Number(x.candidate.taste === 'food')
         || countOf(x.candidate.taste) - countOf(y.candidate.taste) || straightKm(last, x.candidate) - straightKm(last, y.candidate))
       .values()

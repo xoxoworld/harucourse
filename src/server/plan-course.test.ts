@@ -243,3 +243,10 @@ test('먼 곳은 대중교통으로 간다고 알려 준다', async () => {
   await planCourse(request, [at('a', 'food'), at('b', 'cafe')], async (prompt) => { system = prompt.system; return [pick(1), pick(2)] })
   expect(system).toContain('1.5km가 넘으면 대중교통으로 15분에 1km당 3분을 더합니다')
 })
+
+test('이미 들르는 체인점의 다른 지점으로는 채우지 않는다', async () => {
+  const shop = (id: string, title: string) => at(id, 'shopping', { title })
+  const pool = [shop('a', '올리브영 혜화역점'), at('b', 'cafe'), shop('c', '올리브영 대학로점'), { ...shop('d', '아트박스 대학로점'), ...north(300) }]
+  expect(added((await plan(pool, [], [pick(1), pick(2)], 1100)).stops)).toEqual(['d'])
+  expect(added((await plan(pool.slice(0, 3), [], [pick(1), pick(2)])).stops)).toEqual([])
+})

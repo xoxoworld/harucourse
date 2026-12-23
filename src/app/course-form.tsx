@@ -48,7 +48,9 @@ export function CourseForm({ headingRef, first, last, pending, error, account, o
       <p className="lead">어느 역에서 하루를 보낼까요? 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
       <AreaPicker area={area} onChange={setArea} />
-      {area.radiusKm > WALKABLE_KM && <p className="hint">역에서 {area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.</p>}
+      <p className="hint" role="status">
+        {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
+      </p>
 
       <div className="when">
         <label className="field">

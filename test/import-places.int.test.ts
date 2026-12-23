@@ -101,3 +101,9 @@ test('처음 보는 쇼핑은 동네마다 가까운 40곳만 상세를 받고, 
   await importPlaces(moved.api, all)
   expect(moved.detailed.toSorted()).toEqual(['1', '41'])
 })
+
+test('한도에 걸릴 때 쇼핑이 뒤로 밀린다', async () => {
+  const { api, detailed } = fakeApi([listed(1, { typeId: 38, lat: 37.5446, lng: 127.0557 }), listed(2), listed(3)])
+  await importPlaces(api, { maxDetails: 2 })
+  expect(detailed.toSorted()).toEqual(['2', '3'])
+})
