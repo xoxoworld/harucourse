@@ -4,7 +4,7 @@
 
 ## 모델 비교
 
-`npx tsx --env-file=.env --env-file=.env.local scripts/measure-courses.mts`
+`npx tsx --env-file=.env --env-file=.env.local scripts/measure-courses.mts` (4단계에서 `measure-accuracy.mts`로 바꿈)
 
 | | gemini-helium | gemini-3.5-flash-lite |
 |---|---|---|

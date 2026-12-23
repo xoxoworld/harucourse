@@ -9,3 +9,4 @@ src/generated/
 .superpowers/
 test-results/
 playwright-report/
+measurements/
