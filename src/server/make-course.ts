@@ -8,7 +8,7 @@ import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
 /** backup은 ask가 바쁘거나 늦을 때 묻는 모델 */
-type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number }
+type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt: string; dailyLimit: number; retryMs?: number; userId?: string | null }
 
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
@@ -40,6 +40,10 @@ async function sampleCourse(request: CourseRequest, reason: string): Promise<Cou
     const { stops } = arrange({ ...request, start }, places, suggestions)
     // 예시에서 빠진 곳은 사용자가 고른 곳이 아니므로 알리지 않는다.
     if (stops.length >= MIN_STOPS) return { source: 'sample', notice: `${reason} 예시 코스를 보여 드립니다.`, stops, dropped: [] }
+  }
+  // 팝업은 예시에 없다. 시간을 바꿔도 나오지 않으므로 진짜 까닭을 말한다.
+  if (request.tastes.every((taste) => taste === 'popup')) {
+    return { source: 'sample', notice: `${reason} 코스를 만들지 못했습니다. 다른 취향도 함께 골라 주세요.`, stops: [], dropped: [] }
   }
   return { source: 'sample', notice: '그 시간에 여는 곳을 찾지 못했습니다. 시간이나 취향을 바꿔 주세요.', stops: [], dropped: [] }
 }
@@ -93,8 +97,18 @@ async function planWithAi(
 }
 
 export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
-  const result = await planWithAi(request, options, () => findCandidates(request))
-  return 'course' in result ? { source: 'ai', notice: null, ...result.course } : sampleCourse(request, result.reason)
+  let hadPopup = false
+  const result = await planWithAi(request, options, async () => {
+    const candidates = await findCandidates(request, { userId: options.userId })
+    hadPopup = candidates.some(({ taste }) => taste === 'popup')
+    return candidates
+  })
+  if (!('course' in result)) return sampleCourse(request, result.reason)
+  const missed = request.tastes.includes('popup') && !result.course.stops.some(({ taste }) => taste === 'popup')
+  const why = hadPopup
+    ? '이번에는 내 팝업을 넣지 못했습니다. 조건을 바꾸거나 다시 짜 보세요.'
+    : '그날 이 동네에서 갈 수 있는 내 팝업이 없어 다른 곳으로 짰습니다.'
+  return { source: 'ai', notice: missed ? why : null, ...result.course }
 }
 
 /** 고정한 곳은 두고 나머지를 새로 고른다. 안 되면 예시로 바꾸지 않고 이유만 준다. */
@@ -103,10 +117,11 @@ export async function remakeCourse(
   options: Options,
 ): Promise<{ ok: true; course: PlannedCourse } | { ok: false; message: string }> {
   const keptIds = keep.map(({ placeId }) => placeId)
+  const { userId } = options
   const findPool = async () => {
-    const kept = await findPlaces(keptIds)
+    const kept = await findPlaces(keptIds, userId ? { userId, date: request.date } : undefined)
     if (kept.length < keep.length) return '고정한 곳의 정보가 없어져'
-    const others = (await findCandidates(request)).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
+    const others = (await findCandidates(request, { userId })).filter(({ id }) => !keptIds.includes(id) && !avoid.includes(id))
     return others.length ? [...kept, ...others] : TOO_FEW
   }
   const result = await planWithAi(request, options, findPool, keep)

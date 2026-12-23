@@ -1,17 +1,30 @@
 'use client'
 
-import type { RefObject, SubmitEvent } from 'react'
+import Link from 'next/link'
+import { Suspense, use, type RefObject, type SubmitEvent } from 'react'
 import { AREAS, type Area } from '../lib/areas'
 import { FIRST_START, LAST_END, MAX_NOTE, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
+import type { Account } from './save-course'
 
 const TIMES = Array.from({ length: (LAST_END - FIRST_START) / TIME_STEP + 1 }, (_, i) => FIRST_START + i * TIME_STEP)
 /** 서쪽 역부터 */
 const LINE = [...AREAS].sort((a, b) => a.lng - b.lng)
 
-type Props = { headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; onMake: (request: CourseRequest) => void }
+type Props = { headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void }
 
-export function CourseForm({ headingRef, first, last, pending, error, onMake }: Props) {
+/** 등록한 팝업은 그 사람의 코스에만 들어가므로 로그인한 사람에게만 보인다. */
+function PopupTaste({ account }: { account: Promise<Account> }) {
+  if (use(account) !== 'on') return null
+  return (
+    <>
+      <label><input type="checkbox" name="taste" value="popup" /><span>{TASTE_NAMES.popup}</span></label>
+      <Link href="/popups">내 팝업 관리</Link>
+    </>
+  )
+}
+
+export function CourseForm({ headingRef, first, last, pending, error, account, onMake }: Props) {
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -63,12 +76,13 @@ export function CourseForm({ headingRef, first, last, pending, error, onMake }: 
 
       <fieldset className="tastes">
         <legend>취향</legend>
-        {TASTES.map((taste) => (
+        {TASTES.filter((taste) => taste !== 'popup').map((taste) => (
           <label key={taste}>
             <input type="checkbox" name="taste" value={taste} defaultChecked={taste === 'food' || taste === 'cafe'} />
             <span>{TASTE_NAMES[taste]}</span>
           </label>
         ))}
+        <Suspense><PopupTaste account={account} /></Suspense>
       </fieldset>
 
       <label className="field">

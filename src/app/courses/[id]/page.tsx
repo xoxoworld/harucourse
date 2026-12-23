@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: '내 코스 | 하루코스' }
 
 async function Course({ params }: Pick<PageProps<'/courses/[id]'>, 'params'>) {
   const user = await getUser(await headers())
-  if (!user) return <div className="page"><SignInPrompt /></div>
+  if (!user) return <div className="page"><SignInPrompt>저장한 코스를 보려면 로그인하세요.</SignInPrompt></div>
   const course = await getCourse(user.id, (await params).id)
   if (!course) return <p className="loading">{NOT_FOUND}</p>
   const { id, shareId, ...shown } = course

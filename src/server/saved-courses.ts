@@ -21,8 +21,11 @@ export async function saveCourse(
   userId: string,
   { id, request: { areaId, date, end }, start, places }: { id?: string; request: CourseRequest; start: number; places: KeptPlace[] },
 ): Promise<{ ok: true; id: string } | { ok: false; status: 404 | 409; message: string }> {
-  const known = await findPlaces(places.map(({ placeId }) => placeId))
-  if (known.length < places.length) return { ok: false, status: 409, message: '정보가 없어진 곳이 있어 저장하지 못했습니다. 그 자리를 바꿔 주세요.' }
+  const known = await findPlaces(places.map(({ placeId }) => placeId), { userId, date })
+  if (known.length < places.length) {
+    const gone = places.flatMap(({ placeId }, i) => (known.some((place) => place.id === placeId) ? [] : [`${i + 1}번`]))
+    return { ok: false, status: 409, message: `${gone.join(', ')} 장소의 정보가 없어져 저장하지 못했습니다. 그 자리를 바꿔 주세요.` }
+  }
   const result = reschedule({ date, start, end }, known.map(({ id: placeId, ...place }, i) => ({ ...place, placeId, stayMinutes: places[i].stayMinutes, reason: '' })))
   if (!result.ok) return { ok: false, status: 409, message: cannotVisit(result.title, result.reason) }
 

@@ -1,4 +1,5 @@
 import { parseRemake } from '../../../../lib/edit-request'
+import { getUser } from '../../../../server/auth'
 import { aiOptions, remakeCourse } from '../../../../server/make-course'
 
 // 코스 만들기와 같은 순서로 AI에 묻는다.
@@ -10,7 +11,8 @@ export async function POST(request: Request) {
   if (!parsed.ok) return Response.json({ message: parsed.message }, { status: 400 })
 
   try {
-    const result = await remakeCourse(parsed.value, aiOptions(request, now))
+    const user = await getUser(request.headers)
+    const result = await remakeCourse(parsed.value, { ...aiOptions(request, now), userId: user?.id })
     return result.ok ? Response.json(result.course) : Response.json({ message: result.message }, { status: 409 })
   } catch (error) {
     console.error('다시 짜기 실패:', error)

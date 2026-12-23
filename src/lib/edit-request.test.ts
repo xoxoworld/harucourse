@@ -63,3 +63,9 @@ test.each([
 ])('저장 거절: %s', (_, input) => {
   expect(parseSave(input, now)).toMatchObject({ ok: false })
 })
+
+test('팝업 번호(uuid)도 받고, 다른 글은 받지 않는다', () => {
+  const change = (placeId: string) => parseSave({ request, start: 720, places: [{ placeId, stayMinutes: 60 }] }, now).ok
+  expect(change('0b8f7c1e-4a55-4c1b-9d7e-2f6f0c0a1b2c')).toBe(true)
+  expect(['abc', '1a', '', '0b8f7c1e-4a55-4c1b-9d7e-2f6f0c0a1b2c1'].map(change)).toEqual([false, false, false, false])
+})

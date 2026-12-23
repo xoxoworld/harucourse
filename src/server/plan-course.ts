@@ -16,6 +16,8 @@ export type PlannedStop = Stop & {
   hoursText: string | null
   restText: string | null
   reason: string
+  /** 팝업이 끝나는 날. 다른 장소와 예전에 저장한 코스에는 없다. */
+  until?: string
 }
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
@@ -29,7 +31,7 @@ const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSO
 - 시작부터 end 가까이까지 하루를 채웁니다. 시간이 두 시간 넘게 남으면 한 곳을 더 고릅니다.
 - 3~6곳을 방문 순서대로 고르고, 같은 곳을 두 번 넣지 않습니다.
 - eastMeters와 northMeters는 역에서 떨어진 거리입니다. 가까운 곳끼리 이어서 덜 걷게 합니다.
-- 도착해서 떠날 때까지 hours 안에 있어야 합니다. hours가 "모름"인 곳은 꼭 필요할 때만 고릅니다.
+- 도착해서 떠날 때까지 hours 안에 있어야 합니다. hours가 "모름"인 곳은 꼭 필요할 때만 고릅니다. 다만 taste가 "팝업"이면 모름이어도 고릅니다.
 - 도착해서 문을 열 때까지 30분 넘게 기다릴 수 없습니다. 첫 장소는 start에 이미 열었거나 30분 안에 여는 곳이어야 합니다.
 - 걷는 시간은 직선거리 1km에 약 20분입니다.
 - 식사는 11:30~13:30이나 17:30~19:30 근처에 두고, 식사를 연달아 넣지 않습니다.
@@ -95,9 +97,9 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   )
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]))
   const planned: PlannedStop[] = stops.map((stop) => {
-    const { title, address, taste, lat, lng, hoursText, restText } = byId.get(stop.placeId)!
+    const { title, address, taste, lat, lng, hoursText, restText, until } = byId.get(stop.placeId)!
     const reason = safeReason(suggestions.find(({ number }) => idOf(number) === stop.placeId)!.reason)
-    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason }
+    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason, until }
   })
   const dropped = problems.flatMap(({ placeId, reason }) => {
     const place = byId.get(placeId)

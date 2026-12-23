@@ -51,7 +51,7 @@ test('머물 시간이 없거나 마지막 입장이 지난 곳은 뺀다', asyn
 test('부를 때마다 섞는다', async () => {
   for (const id of ['a', 'b', 'c']) await save(id)
   const values = (list: number[]) => () => list.shift()!
-  const order = async (list: number[]) => (await findCandidates(request, values(list))).map(({ id }) => id)
+  const order = async (list: number[]) => (await findCandidates(request, { random: values(list) })).map(({ id }) => id)
   expect(await order([0.1, 0.2, 0.3])).toEqual(['a', 'b', 'c'])
   expect(await order([0.3, 0.2, 0.1])).toEqual(['c', 'b', 'a'])
 })
@@ -67,8 +67,8 @@ test('취향마다 20곳까지, 영업시간을 아는 곳부터 준다', async 
     await save(`unknown${i}`, { hoursText: '' })
   }
   const random = () => 0.3
-  const found = await findCandidates(request, random)
+  const found = await findCandidates(request, { random })
   expect(found).toHaveLength(20)
   expect(found.filter((place) => place.id.startsWith('known'))).toHaveLength(15)
-  expect(await findCandidates(request, random)).toEqual(found)
+  expect(await findCandidates(request, { random })).toEqual(found)
 })

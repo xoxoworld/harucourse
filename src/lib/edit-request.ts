@@ -9,7 +9,8 @@ type Parsed<T> = { ok: true; value: T } | { ok: false; message: string }
 const INVALID = '코스를 확인하지 못했습니다. 코스를 다시 만들어 주세요.'
 const MAX_PLACES = 8
 
-const placeId = z.string().regex(/^\d{1,20}$/)
+/** 장소는 숫자, 팝업은 uuid */
+const placeId = z.union([z.string().regex(/^\d{1,20}$/), z.uuid()])
 const places = z.array(z.object({ placeId, stayMinutes: z.number().int().min(MIN_STAY).max(MAX_STAY) })).max(MAX_PLACES)
 const distinct = (ids: string[]) => new Set(ids).size === ids.length
 

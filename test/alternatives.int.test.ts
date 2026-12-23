@@ -39,9 +39,9 @@ test('뒤 일정을 끝 시각 밖으로 미는 곳은 주지 않는다', async 
   expect((await findAlternatives({ ...value, request: { ...request, end: 902 } })).map(({ title }) => title)).toEqual(['가까운 카페'])
 })
 
-test('코스의 장소가 사라졌으면 빈 목록이다', async () => {
+test('다른 자리의 장소가 사라졌으면 빼고 찾는다', async () => {
   await db.place.update({ where: { contentId: '3' }, data: { gone: true } })
-  expect(await findAlternatives(value)).toEqual([])
+  expect((await findAlternatives(value)).map(({ title }) => title)).toEqual(['가까운 카페', '중간 카페', '먼 카페'])
 })
 
 // API는 30분 단위 시각만 받는다.
