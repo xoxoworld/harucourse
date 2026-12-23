@@ -78,7 +78,7 @@ test('AI 코스에 들어가고, 고정하고 다시 짤 수 있다', async () =
 const post = (headers: Headers | undefined, body: object) => new Request('http://localhost:3100/api', { method: 'POST', headers, body: JSON.stringify(body) })
 const at = () => vi.useFakeTimers({ now: new Date('2027-01-03T18:00:00Z'), toFake: ['Date'] })
 
-test('바꾸기는 내 다른 팝업을 권하고, 로그인하지 않으면 없다', async () => {
+test('바꾸기는 내 다른 팝업을 권하고, 로그인이 풀리면 다른 취향을 권한다', async () => {
   vi.stubEnv('USAGE_SALT', 'salt')
   const { user, headers } = await signIn()
   const { id } = await popup(user.id)
@@ -86,7 +86,8 @@ test('바꾸기는 내 다른 팝업을 권하고, 로그인하지 않으면 없
   at()
   const body = { request, start: 720, index: 0, places: [{ placeId: id, stayMinutes: 60 }] }
   expect(await (await ALTERNATIVES(post(headers, body))).json()).toMatchObject({ places: [{ title: '다른 팝업', until: '2027-01-10' }] })
-  expect(await (await ALTERNATIVES(post(undefined, body))).json()).toEqual({ places: [] })
+  // 로그인이 풀리면 팝업은 없는 곳이다. 그 자리에 갈 만한 다른 취향을 권한다.
+  expect((await (await ALTERNATIVES(post(undefined, body))).json()).places.map(({ title }: { title: string }) => title)).toEqual(['식당'])
 })
 
 test('저장할 때 기간과 주인을 다시 본다', async () => {
@@ -104,6 +105,45 @@ test('저장할 때 기간과 주인을 다시 본다', async () => {
   await db.popup.update({ where: { id }, data: { lastDay: '2027-01-03' } })
   for (const gone of [id, theirs.id]) {
     const refused = await save(gone)
-    expect([refused.status, await refused.json()]).toEqual([409, { message: '정보가 없어진 곳이 있어 저장하지 못했습니다. 그 자리를 바꿔 주세요.' }])
+    expect([refused.status, await refused.json()]).toEqual([409, { message: '1번 장소의 정보가 없어져 저장하지 못했습니다. 그 자리를 바꿔 주세요.' }])
   }
+})
+
+test('팝업 두 곳이 없어져도 한 자리씩 바꿔 저장할 수 있다', async () => {
+  vi.stubEnv('USAGE_SALT', 'salt')
+  const { user, headers } = await signIn()
+  const gone = [await popup(user.id), await popup(user.id)].map(({ id }) => id)
+  await db.place.create({ data: { ...(await db.place.findFirstOrThrow()), contentId: '2', title: '둘째 식당' } })
+  await db.popup.deleteMany({ where: { userId: user.id } })
+  at()
+  let ids = ['1', ...gone]
+  const places = () => ids.map((placeId) => ({ placeId, stayMinutes: 60 }))
+  const refused = await SAVE(post(headers, { request, start: 720, places: places() }))
+  expect([refused.status, await refused.json()]).toEqual([409, { message: '2번, 3번 장소의 정보가 없어져 저장하지 못했습니다. 그 자리를 바꿔 주세요.' }])
+  const others = async (index: number) => (await (await ALTERNATIVES(post(headers, { request, start: 720, index, places: places() }))).json()).places.map(({ placeId }: { placeId: string }) => placeId)
+  expect(await others(0)).toEqual(['2'])
+  expect(await others(1)).toEqual(['2'])
+  ids = ['1', '2']
+  expect((await SAVE(post(headers, { request, start: 720, places: places() }))).status).toBe(200)
+})
+
+test('팝업을 골랐는데 못 넣었으면 까닭을 말한다', async () => {
+  const { user } = await signIn()
+  await db.place.create({ data: { ...(await db.place.findFirstOrThrow()), contentId: '2', title: '둘째 식당' } })
+  const make = (change: Partial<CourseRequest> = {}, ask = all) => makeCourse({ ...request, ...change }, { ...options, ask, userId: user.id })
+  expect((await make()).notice).toBe('그날 이 동네에서 갈 수 있는 내 팝업이 없어 다른 곳으로 짰습니다.')
+  await popup(user.id)
+  expect((await make()).notice).toBeNull()
+  const skip: AskAi = async ({ input }) =>
+    (JSON.parse(input).candidates as { number: number; taste: string }[]).filter(({ taste }) => taste !== '팝업').map(({ number }) => ({ number, stayMinutes: 180, reason: '' }))
+  expect((await make({}, skip)).notice).toBe('이번에는 내 팝업을 넣지 못했습니다. 조건을 바꾸거나 다시 짜 보세요.')
+  expect((await make({ tastes: ['food'] })).notice).toBeNull()
+})
+
+test('팝업만 골라 코스가 안 되면 다른 취향도 고르라고 한다', async () => {
+  const { user } = await signIn()
+  await popup(user.id)
+  const only = { ...request, tastes: ['popup' as const] }
+  expect(await makeCourse(only, { ...options, userId: user.id })).toMatchObject({ stops: [], notice: '조건에 맞는 곳이 적어 코스를 만들지 못했습니다. 다른 취향도 함께 골라 주세요.' })
+  expect((await makeCourse(only, { ...options, ask: null, userId: user.id })).notice).toBe('지금은 AI로 만들 수 없어 코스를 만들지 못했습니다. 다른 취향도 함께 골라 주세요.')
 })

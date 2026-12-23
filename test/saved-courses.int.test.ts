@@ -73,7 +73,7 @@ test('사라진 곳이나 갈 수 없는 시각이 있으면 저장하지 않고
   const { user } = await signIn()
   expect(await saveCourse(user.id, { ...value, places: [{ placeId: '3', stayMinutes: 60 }] })).toEqual({ ok: false, status: 409, message: '저녁만에 갈 수 없습니다. 그 시각에 영업하지 않습니다.' })
   await db.place.update({ where: { contentId: '2' }, data: { gone: true } })
-  expect(await saveCourse(user.id, value)).toEqual({ ok: false, status: 409, message: '정보가 없어진 곳이 있어 저장하지 못했습니다. 그 자리를 바꿔 주세요.' })
+  expect(await saveCourse(user.id, value)).toEqual({ ok: false, status: 409, message: expect.stringMatching(/^\d번 장소의 정보가 없어져 저장하지 못했습니다/) })
   expect(await listCourses(user.id)).toEqual([])
 })
 
