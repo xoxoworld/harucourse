@@ -1,11 +1,12 @@
 import type { ReactNode, Ref } from 'react'
 import { TASTE_NAMES } from '../lib/course-request'
-import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, travelText, untilText } from '../lib/course-text'
+import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, reasonText, travelText, untilText } from '../lib/course-text'
 import type { PlannedStop } from '../server/plan-course'
 
-type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; selected: boolean; onSelect: () => void; children?: ReactNode }
+type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; last: boolean; selected: boolean; onSelect: () => void; children?: ReactNode }
 
-export function StopItem({ ref, stop, previous, number, selected, onSelect, children }: Props) {
+export function StopItem({ ref, stop, previous, number, last, selected, onSelect, children }: Props) {
+  const reason = reasonText(stop, { first: number === 1, last })
   return (
     <li ref={ref} className="stop" data-selected={selected}>
       {stop.travel && previous && (
@@ -24,7 +25,7 @@ export function StopItem({ ref, stop, previous, number, selected, onSelect, chil
           {stop.until && <span>{untilText(stop.until)}</span>}
           <span className={stop.hours === 'open' && stop.restKnown ? 'known' : 'unsure'}>{hoursLabel(stop)}</span>
         </p>
-        {stop.reason && <p>{stop.reason}</p>}
+        {reason && <p>{reason}</p>}
         {(stop.hoursText || stop.restText) && (
           <details>
             <summary>영업시간 안내</summary>

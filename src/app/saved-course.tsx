@@ -21,7 +21,7 @@ export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id'
       <CourseMap stops={stops} selected={selected} onSelect={(index) => { setSelected(index); items.current[index]?.scrollIntoView({ block: 'nearest' }) }} />
       <ol className="stops" aria-label="일정">
         {stops.map((stop, i) => (
-          <StopItem key={stop.placeId} ref={(el) => { items.current[i] = el }} stop={stop} previous={stops[i - 1]} number={i + 1} selected={selected === i} onSelect={() => setSelected(i)} />
+          <StopItem key={stop.placeId} ref={(el) => { items.current[i] = el }} stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} onSelect={() => setSelected(i)} />
         ))}
       </ol>
       {children}

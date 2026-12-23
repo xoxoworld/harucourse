@@ -31,6 +31,16 @@ test('옮기면 문 닫은 시각이 되는 곳은 옮기지 않고 이유를 �
   await expect(items.nth(0)).toContainText('12:00')
 })
 
+test('순서를 바꿔 맞지 않게 된 이유는 숨기고, 되돌리면 다시 보인다', async ({ page }) => {
+  const items = await open(page, { ...course, stops: [course.stops[0], { ...course.stops[1], reason: '일정을 마무리하기 좋습니다.' }] })
+  await expect(items.nth(1)).toContainText('일정을 마무리하기 좋습니다.')
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(items.nth(0)).not.toContainText('마무리')
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click()
+  await expect(items.nth(1)).toContainText('일정을 마무리하기 좋습니다.')
+})
+
 const found: EditPlace = { ...toEditPlace(course.stops[1]), placeId: '9', title: '새 카페', lat: 37.5482, restText: null, stayMinutes: 60 }
 
 test('한 곳만 다른 곳으로 바꾼다', async ({ page }) => {
