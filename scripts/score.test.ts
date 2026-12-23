@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CourseRequest } from '../src/lib/course-request'
-import type { PlannedStop } from '../src/server/plan-course'
+import { FILL_REASON, type PlannedStop } from '../src/server/plan-course'
 import { checkStops, firstAnswer, summarize, type Ask, type Entry } from './score'
 
 // 2027-01-04는 월요일이다.
@@ -74,7 +74,7 @@ const entry = (asks: Ask[], stops: PlannedStop[], source: 'ai' | 'sample' = 'ai'
 test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () => {
   const summary = summarize([
     entry([ask(FIRST), ask(second('끝나는 시각을 넘깁니다'))], [stop('a', 720, 780), stop('b', 780, 840, { hours: 'unknown', hoursText: null })]),
-    entry([ask(FIRST)], [stop('a', 720, 780), stop('b', 1020, 1090)]),
+    entry([ask(FIRST)], [stop('a', 720, 780), stop('b', 1020, 1090, { reason: FILL_REASON })]),
     entry([ask(FIRST, BUSY), ask(FIRST, BUSY)], [stop('a', 700, 710)], 'sample'),
   ])
   expect(summary).toEqual({
@@ -88,6 +88,7 @@ test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () 
     finalViolations: { count: 1, of: 4 },
     finalKinds: { '끝나는 시각 초과': 1 },
     unknownHours: { count: 1, of: 4 },
+    filledStops: { count: 1, of: 4 },
     endsEarly: { count: 1, of: 2 },
     callsPerCourse: 1.5,
     seconds: { median: 3, p95: 4 },
@@ -99,7 +100,7 @@ test('묶음을 센다. 예시 코스는 최종 코스에 넣지 않는다', () 
 test('잰 것이 없으면 비율이 모두 null이다', () => {
   expect(summarize([])).toEqual({
     conditions: 0, aiCourses: null, firstAnswersWrong: null, firstPicksWrong: null, firstIdle: null, firstKinds: {},
-    finalCoursesWrong: null, finalViolations: null, finalKinds: {}, unknownHours: null, endsEarly: null,
+    finalCoursesWrong: null, finalViolations: null, finalKinds: {}, unknownHours: null, filledStops: null, endsEarly: null,
     callsPerCourse: null, seconds: null, calls: 0, models: {},
   })
 })

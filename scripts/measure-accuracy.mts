@@ -1,6 +1,6 @@
 /**
  * AI의 첫 답과 최종 코스를 기록하고 채점한다. 이미 잰 조건은 다시 묻지 않는다.
- * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-accuracy.mts [묶음마다 잴 수. 0이면 채점만]
+ * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-accuracy.mts [묶음마다 잴 수. 0이면 채점만] [기록 이름]
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AREAS } from '../src/lib/areas'
@@ -10,7 +10,7 @@ import { createGemini, type AskAi } from '../src/server/gemini'
 import { makeCourse } from '../src/server/make-course'
 import { summarize, type Ask, type Entry } from './score'
 
-const FILE = 'measurements/accuracy.jsonl'
+const FILE = `measurements/${process.argv[3] ?? 'accuracy'}.jsonl`
 const MAX_CALLS = 250
 const DATES = ['2027-01-04', '2027-01-09', '2027-01-10', '2027-03-01'] // 월, 토, 일, 공휴일
 const HOURS = [[10, 14], [12, 19], [11, 21], [17, 22], [14, 18]]
