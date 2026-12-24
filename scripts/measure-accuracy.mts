@@ -7,8 +7,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { AREAS } from '../src/lib/areas'
 import type { CourseRequest, Taste } from '../src/lib/course-request'
 import { db } from '../src/server/db'
-import { createGemini, type AskAi } from '../src/server/gemini'
 import { makeCourse } from '../src/server/make-course'
+import { model } from './ask-model'
 import { summarize, type Ask, type Entry } from './score'
 
 const FILE = `measurements/${process.argv[3] ?? 'accuracy'}.jsonl`
@@ -41,28 +41,6 @@ function readEntries(): Entry[] {
       return [] // 쓰다가 멈춘 마지막 줄
     }
   })
-}
-
-/** 두 묶음이 함께 쓰므로 모델마다 간격을 지킨다. */
-function model(name: string, intervalMs: number, timeout?: number) {
-  const gemini = createGemini(process.env.GEMINI_API_KEY!, name, timeout)
-  let next = 0
-  return (asks: Ask[]): AskAi => async (prompt) => {
-    const at = Math.max(Date.now(), next)
-    next = at + intervalMs
-    await new Promise((resolve) => setTimeout(resolve, at - Date.now()))
-    const ask: Ask = { model: name, input: prompt.input, seconds: 0 }
-    asks.push(ask)
-    const started = Date.now()
-    try {
-      return (ask.picks = await gemini(prompt))
-    } catch (error) {
-      ask.error = error instanceof Error ? error.message : String(error)
-      throw error
-    } finally {
-      ask.seconds = (Date.now() - started) / 1000
-    }
-  }
 }
 
 const entries = readEntries()
