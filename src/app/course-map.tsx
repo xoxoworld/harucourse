@@ -17,6 +17,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
   const latest = useRef({ selected, onSelect })
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
+  const [pressed, setPressed] = useState<number | null>(null)
 
   useEffect(() => { latest.current = { selected, onSelect } })
 
@@ -46,7 +47,9 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
           button.setAttribute('aria-label', group.map((i) => `${i + 1}번 ${stops[i].title}`).join(', '))
           button.onclick = () => {
             const { selected: now, onSelect: select } = latest.current
-            select(group[(now === null ? 0 : group.indexOf(now) + 1) % group.length])
+            const next = group[(now === null ? 0 : group.indexOf(now) + 1) % group.length]
+            setPressed(next)
+            select(next)
           }
           const overlay = new maps.CustomOverlay({ map, position: positions[group[0]], content: button, clickable: true })
           return { group, button, overlay }
@@ -72,5 +75,11 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
   }, [selected, ready])
 
   if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
-  return <section aria-label="지도" className="map"><div ref={box} /></section>
+  return (
+    <section aria-label="지도" className="map">
+      <div ref={box} />
+      {/* 묶인 핀은 이름이 그대로라, 눌러서 고른 장소를 따로 알린다. */}
+      <p className="unseen" role="status">{selected !== null && selected === pressed && `${selected + 1}번 ${stops[selected].title}`}</p>
+    </section>
+  )
 }

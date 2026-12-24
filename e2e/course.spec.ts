@@ -204,9 +204,13 @@ test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만�
   await expect(page.getByRole('list', { name: '일정' })).toHaveCount(0)
 })
 
-test('글자를 두 배로 키워도 역 이름과 시각이 잘리지 않는다', async ({ page }) => {
+test('브라우저 글자를 두 배로 키워도 잘리지 않고, 지도는 위에 붙어 있다', async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({ args: ['--blink-settings=defaultFontSize=32'] })
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } })
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
-  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px')
   await page.getByRole('radio', { name: '도심' }).check()
   const names = await page.locator('.station span').evaluateAll((all) => all.map((el) => {
     const { left, right, top, height } = el.getBoundingClientRect()
@@ -217,7 +221,12 @@ test('글자를 두 배로 키워도 역 이름과 시각이 잘리지 않는다
     for (const b of names.slice(i + 1)) expect(a.top === b.top && a.left < b.right && b.left < a.right).toBe(false)
   })
   expect((await page.getByLabel('시작하는 시각').boundingBox())!.width).toBeGreaterThan(250)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= 390)
+  expect(await fits()).toBe(true)
+  await makeButton(page).click()
+  await expect(page.getByRole('region', { name: '지도' })).toHaveCSS('position', 'sticky')
+  expect(await fits()).toBe(true)
+  await browser.close()
 })
 
 test('가로로 눕힌 휴대폰에서는 지도가 일정을 가리지 않는다', async ({ page }) => {
@@ -253,6 +262,7 @@ test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 �
   for (const name of ['1번 제주국수', '2번 성수연방', '1번 제주국수']) {
     await both.click()
     await expect(list.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    await expect(map.getByRole('status')).toHaveText(name)
   }
   // 확대하면 풀리고, 고른 번호는 그대로다.
   await map.locator('> div').evaluate((el) => { Object.assign(window, { fakeScale: 100_000 }); el.dispatchEvent(new Event('zoom_changed')) })
@@ -304,6 +314,38 @@ test('시작 시각에 맞춰 만들 수 있는 끝 시각만 나온다', async 
   expect(await ends()).toEqual(['13:00', '22:00'])
 })
 
+test('오늘을 고르면 지난 시각이 빠지고, 너무 늦었으면 다른 날을 고르게 한다', async ({ page }) => {
+  await page.goto('/')
+  const date = page.getByLabel('날짜')
+  const today = (await date.getAttribute('min'))!
+  const tomorrow = await date.inputValue()
+  const start = page.getByLabel('시작하는 시각')
+  const late = page.getByText('오늘은 남은 시간이 모자랍니다. 다른 날을 골라 주세요.')
+  await page.clock.setFixedTime(`${today}T15:10:00+09:00`)
+  await date.fill(today)
+  await expect(start.locator('option').first()).toHaveText('15:30')
+  await expect(start).toHaveValue(String(15.5 * 60))
+  await expect(late).toHaveCount(0)
+  await date.fill(tomorrow)
+  await expect(start.locator('option').first()).toHaveText('10:00')
+  await expect(start).toHaveValue(String(12 * 60)) // 고른 시각이 돌아온다
+  await expect(page.getByLabel('끝나는 시각')).toHaveValue(String(19 * 60))
+  await date.fill(today)
+  await page.clock.setFixedTime(`${today}T16:10:00+09:00`)
+  await makeButton(page).click()
+  const alert = page.locator('form').getByRole('alert')
+  await expect(alert).toContainText('이미 지난 시각이라')
+  await expect(start).toHaveValue(String(16.5 * 60))
+  await date.fill(tomorrow)
+  await page.clock.setFixedTime(`${today}T21:10:00+09:00`)
+  await date.fill(today)
+  await expect(late).toBeVisible()
+  await makeButton(page).click()
+  await expect(alert).toHaveText('오늘은 남은 시간이 모자랍니다. 다른 날을 골라 주세요.')
+  await date.fill(tomorrow)
+  await expect(late).toHaveCount(0)
+})
+
 test('기다리다 그만두고 다시 만들 수 있다', async ({ page }) => {
   await fakeMap(page)
   let count = 0
@@ -339,4 +381,22 @@ test('어두운 화면에서도 글자가 읽히고, 지도 위의 핀은 밝은
   expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5)
   await makeButton(page).click()
   await expect(page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1번' })).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+})
+
+test('화면이 준비되기 전에 바꾼 동네와 시각으로 만든다', async ({ page }) => {
+  await fakeMap(page)
+  let sent: Record<string, unknown> = {}
+  await page.route('**/api/courses', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: course }) })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/_next/static/**/*.js*', async (route) => { await held; await route.continue() })
+  await page.goto('/', { waitUntil: 'commit' })
+  await page.getByRole('radio', { name: '건대' }).check()
+  await page.getByLabel('시작하는 시각').selectOption('14:00')
+  await page.getByLabel('끝나는 시각').selectOption('20:00')
+  release()
+  await expect.poll(() => makeButton(page).evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true)
+  await makeButton(page).click()
+  await expect(page.getByRole('heading', { name: '건대 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ start: 14 * 60, end: 20 * 60 })
 })

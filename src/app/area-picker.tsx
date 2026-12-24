@@ -11,7 +11,7 @@ export function AreaPicker({ area, onChange }: { area: Area; onChange: (area: Ar
         <legend>권역</legend>
         {REGIONS.map((region) => (
           <label key={region}>
-            <input type="radio" name="region" checked={region === area.region} onChange={() => onChange(inRegion(region)[0])} />
+            <input type="radio" name="region" value={region} checked={region === area.region} onChange={() => onChange(inRegion(region)[0])} />
             <span>{region}</span>
           </label>
         ))}
@@ -20,7 +20,7 @@ export function AreaPicker({ area, onChange }: { area: Area; onChange: (area: Ar
         <legend>동네</legend>
         {inRegion(area.region).sort((a, b) => a.lng - b.lng).map((each) => (
           <label key={each.id} className="station">
-            <input type="radio" name="area" checked={each.id === area.id} onChange={() => onChange(each)} />
+            <input type="radio" name="area" value={each.id} checked={each.id === area.id} onChange={() => onChange(each)} />
             <span>{each.name}</span>
           </label>
         ))}

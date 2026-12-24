@@ -40,6 +40,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
 .sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1rem; min-height: 3.25rem; padding-top: 0.5rem; font-size: 0.9375rem; }
 .account a, .account button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
@@ -114,7 +115,8 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 @keyframes ride { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
 @keyframes glow { 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .riding::before { width: 100%; animation: glow 3s ease-in-out infinite; } }
-.form .back { justify-self: center; }
+.waiting { display: grid; gap: 1.25rem; }
+.waiting .back { justify-self: center; }
 
 .result-head { display: grid; gap: 0.5rem; padding: 2rem 0 1rem; justify-items: start; }
 .back, .edit button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
@@ -196,8 +198,8 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .footer { padding-block: 1.5rem 2.5rem; font-size: 0.875rem; color: var(--muted); }
 .footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
-/* 가로로 눕힌 휴대폰에서는 붙어 있는 지도가 일정을 가린다. */
-@media (max-height: 30rem) and (max-width: 59.99rem) {
+/* 가로로 눕힌 휴대폰에서는 붙어 있는 지도가 일정을 가린다. rem이면 글자를 키운 세로 휴대폰도 걸리므로 px로 쓴다. */
+@media (max-height: 480px) and (max-width: 59.99rem) {
   .course { --covered: 0rem; }
   .course .map { position: relative; height: 70vh; }
 }

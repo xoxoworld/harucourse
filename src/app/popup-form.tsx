@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState, type SubmitEvent } from 'react'
+import { useId, useRef, useState, type SubmitEvent } from 'react'
 import { TIME_STEP } from '../lib/course-request'
 import { clock } from '../lib/course-text'
 import { MAX_TITLE, NO_PLACE, type PopupInput } from '../lib/popup-request'
@@ -15,7 +15,9 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
   const router = useRouter()
   const [point, setPoint] = useState<Point | null>(popup ? { lat: popup.lat, lng: popup.lng } : null)
   const [error, setError] = useState('')
-  const [asking, setAsking] = useState(false)
+  // 묻다가 그만두면(false) 다시 나온 버튼으로 초점이 돌아온다.
+  const [asking, setAsking] = useState<boolean | null>(null)
+  const warning = useId()
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
 
@@ -87,12 +89,12 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
       <button type="submit" className="make">{popup ? '저장' : '등록'}</button>
       {popup && (asking ? (
         <div className="danger">
-          <p id="delete-warning">삭제하면 되돌릴 수 없습니다.</p>
-          <button type="button" className="destroy" aria-describedby="delete-warning" onClick={() => send('DELETE')}>팝업 삭제</button>
+          <p id={warning}>삭제하면 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby={warning} onClick={() => send('DELETE')}>팝업 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
         </div>
       ) : (
-        <p className="danger"><button type="button" onClick={() => setAsking(true)}>삭제</button></p>
+        <p className="danger"><button type="button" autoFocus={asking === false} onClick={() => setAsking(true)}>삭제</button></p>
       ))}
     </form>
   )
