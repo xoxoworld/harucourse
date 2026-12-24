@@ -7,12 +7,14 @@ import type { CourseRequest } from '../lib/course-request'
 import { openCourse, type Draft } from '../lib/course-draft'
 import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
+import { routeNote, withRoutes } from '../lib/real-course'
 import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
 import { StopItem } from './stop-item'
 import { useRide } from './use-ride'
+import { useRoutes } from './use-routes'
 import { useGoogleSignIn } from './use-google-sign-in'
 import { STOPPED, Waiting } from './waiting'
 
@@ -45,7 +47,11 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   // 다시 짜면 새로 받은 코스로 바뀐다.
   const [course, setCourse] = useState<Omit<CourseResult, 'source'>>(first)
   const { dropped, notice } = course
+  // 어림값으로 짠 코스다. 고치기와 저장은 이것으로 하고, 실제 길은 화면에만 보탠다.
   const [stops, setStops] = useState(course.stops)
+  const routes = useRoutes(stops)
+  const shown = withRoutes(stops, request, routes)
+  const note = routeNote(shown)
   // 고칠 때마다 첫 장소의 시작이 늦어지지 않게, 받은 코스의 시작 시각을 기준으로 삼는다.
   const [start, setStart] = useState(resumed?.start ?? first.stops[0]?.start ?? request.start)
   const [said, setSaid] = useState(resumed?.login === 'failed' ? NOT_SIGNED_IN : '')
@@ -221,15 +227,16 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
         <div className="course-body">
           <CourseMap
             stops={stops}
+            routes={routes}
             selected={selected}
             onSelect={go}
           />
           <div className="plan">
             <ol ref={list} className="stops" aria-label="일정">
-              {stops.map((stop, i) => (
+              {shown.stops.map((stop, i) => (
                 <StopItem
                   key={stop.placeId} ref={(el) => { items.current[i] = el }}
-                  stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} pinned={pinned.includes(stop.placeId)} onSelect={() => go(i)}
+                  stop={stop} previous={shown.stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} pinned={pinned.includes(stop.placeId)} onSelect={() => go(i)}
                 >
                   <p className="edit">
                     <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
@@ -249,6 +256,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
                 </StopItem>
               ))}
             </ol>
+            <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
             <Suspense>
               <SaveCourse
                 account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}

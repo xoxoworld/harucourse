@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { groupPins, pinText } from '../lib/group-pins'
+import { legKey, type Routes } from '../lib/real-course'
 import type { PlannedStop } from '../server/plan-course'
 import { loadSdk, type KakaoMap, type Overlay } from './kakao-sdk'
 
@@ -9,19 +10,19 @@ const LINE_COLOR = '#c4005a'
 /** .node의 지름. 글자를 키우면 핀도 커진다. */
 const PIN_REM = 2.5
 
-type Props = { stops: PlannedStop[]; selected: number | null; onSelect: (index: number) => void }
+type Props = { stops: PlannedStop[]; routes: Routes; selected: number | null; onSelect: (index: number) => void }
 
-export function CourseMap({ stops, selected, onSelect }: Props) {
+export function CourseMap({ stops, routes, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
-  const drawn = useRef<{ map: KakaoMap; show: (selected: number | null) => void; mark: (selected: number | null) => void } | null>(null)
-  const latest = useRef({ selected, onSelect })
+  const drawn = useRef<{ map: KakaoMap; draw: (routes: Routes) => void; show: (selected: number | null) => void; mark: (selected: number | null) => void } | null>(null)
+  const latest = useRef({ selected, routes, onSelect })
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
   const [pressed, setPressed] = useState<number | null>(null)
   // 스크롤로 다시 지나갈 때는 알리지 않는다.
   if (pressed !== null && pressed !== selected) setPressed(null)
 
-  useEffect(() => { latest.current = { selected, onSelect } })
+  useEffect(() => { latest.current = { selected, routes, onSelect } })
 
   useEffect(() => {
     let left = false
@@ -40,7 +41,13 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
         else map.panTo(positions[chosen])
       }
       show(null)
-      new maps.Polyline({ map, path: positions, strokeWeight: 5, strokeColor: LINE_COLOR, strokeOpacity: 0.9 })
+      const line = new maps.Polyline({ map, path: positions, strokeWeight: 5, strokeColor: LINE_COLOR, strokeOpacity: 0.9 })
+      // 길을 모르는 구간은 직선으로 남는다. 길의 앞뒤를 장소와 이어 끊겨 보이지 않게 한다.
+      const draw = (found: Routes) => line.setPath(stops.flatMap((stop, i) => [
+        ...(i ? found[legKey(stops[i - 1], stop)]?.path ?? [] : []).map(({ lat, lng }) => new maps.LatLng(lat, lng)),
+        positions[i],
+      ]))
+      draw(latest.current.routes)
       let pins: { group: number[]; button: HTMLButtonElement; overlay: Overlay }[] = []
       const mark = (chosen: number | null) => pins.forEach(({ group, button }) => button.setAttribute('aria-pressed', String(chosen !== null && group.includes(chosen))))
       // 겹치는 핀은 하나로 묶고, 누를 때마다 묶인 다음 장소를 고른다.
@@ -67,7 +74,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
       }
       drawPins()
       maps.event.addListener(map, 'zoom_changed', drawPins)
-      drawn.current = { map, show, mark }
+      drawn.current = { map, draw, show, mark }
       resized.observe(el)
       setReady(true)
     }).catch(() => { if (!left) setFailed(true) })
@@ -84,6 +91,8 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
     drawn.current.mark(selected)
     drawn.current.show(selected)
   }, [selected, ready])
+
+  useEffect(() => drawn.current?.draw(routes), [routes])
 
   if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
   return (

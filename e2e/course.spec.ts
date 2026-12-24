@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { clock } from '../src/lib/course-text'
 import type { CourseResult } from '../src/server/make-course'
 import { FAKE_SDK, fakeMap } from './fake-map'
 
@@ -226,6 +227,76 @@ test('순서를 바꾼 뒤 스크롤하면 지금 장소가 다시 골라진다'
   await expect(page.getByText('2번으로 옮김: 제주국수')).toBeVisible()
   await down()
   await expect(pressed).toHaveText('1')
+})
+
+const [first, second, third] = course.stops
+const byKakao = (minutes: number) => ({ minutes, transfers: 0, path: [{ lat: 37.545, lng: 127.056 }] })
+const routes = (page: Page, answer: object, status = 200) => page.route('**/api/courses/routes', (route) => route.fulfill({ status, json: answer }))
+
+test('실제 길을 받으면 시간과 지도 선이 바뀌고, 늦으면 시각을 다시 맞춘다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  let kept: { places: object[] } | undefined
+  await page.route('**/api/courses/remake', (route) => { kept = route.request().postDataJSON(); return route.fulfill({ status: 503, json: { message: '멈춤' } }) })
+  const gap = second.start - first.end
+  await routes(page, { routes: [byKakao(gap + 3), null] })
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  await expect(list.locator('.leg').first()).toHaveText(`걸어서 ${gap + 3}분, 길찾기`)
+  await expect(list.locator('.leg').nth(1)).toContainText('약')
+  await expect(page.getByText('시각을 다시 맞췄습니다')).toBeVisible()
+  await expect(list.locator('.stop').nth(1).locator('time').first()).not.toHaveText(clock(second.start))
+  expect(await page.evaluate(() => (window as unknown as { fakePath: number[][] }).fakePath)).toEqual([
+    [first.lat, first.lng], [37.545, 127.056], [second.lat, second.lng], [third.lat, third.lng],
+  ])
+  // 다시 짤 때 받은 길이 AI 쪽으로 가지 않는다.
+  await page.getByRole('button', { name: '모두 다시 짜기' }).click()
+  await expect(page.getByText('멈춤')).toBeVisible()
+  expect(JSON.stringify(kept)).not.toContain('minutes')
+})
+
+test('순서를 바꿨다가 되돌리면 받아 둔 길을 다시 그리고, 길을 저장소에 남기지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  let asked = 0
+  await page.route('**/api/courses/routes', (route) => {
+    asked++
+    return route.fulfill({ json: { routes: route.request().postDataJSON().legs.map(() => byKakao(5)) } })
+  })
+  await page.goto('/')
+  await makeButton(page).click()
+  const drawn = () => page.evaluate(() => (window as unknown as { fakePath?: number[][] }).fakePath?.length)
+  await expect.poll(drawn).toBe(5)
+  const before = asked
+  const list = page.getByRole('list', { name: '일정' })
+  await list.locator('.move').nth(1).evaluate((button: HTMLButtonElement) => button.click())
+  await expect(page.getByText('2번으로 옮김')).toBeVisible()
+  await expect.poll(() => asked).toBe(before + 1)
+  await expect(list.locator('.leg').filter({ hasText: '약' })).toHaveCount(0)
+  await page.evaluate(() => { delete (window as unknown as { fakePath?: number[][] }).fakePath })
+  await list.locator('.move').nth(1).evaluate((button: HTMLButtonElement) => button.click())
+  await expect.poll(drawn).toBe(5)
+  expect(asked).toBe(before + 1)
+  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain('path')
+})
+
+test('다시 맞출 수 없으면 빠듯한 구간을 알리고, 길을 받지 못하면 어림값을 둔다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await routes(page, { routes: [byKakao(600), null] })
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  await expect(list.locator('.leg').first()).toContainText('분 늦음')
+  await expect(page.getByText('2번까지 가는 길이 빠듯합니다')).toBeVisible()
+  await expect(list.locator('.stop').nth(1).locator('time').first()).toHaveText(clock(second.start))
+  await page.unroute('**/api/courses/routes')
+  await routes(page, { message: '' }, 503)
+  await page.reload()
+  await makeButton(page).click()
+  await expect(list.locator('.leg').first()).toContainText('약')
+  await expect(page.getByText('이동 시간은 거리로 어림한 값입니다.')).toBeVisible()
 })
 
 test('지도가 늦게 떠도 먼저 고른 번호가 강조된다', async ({ page }) => {

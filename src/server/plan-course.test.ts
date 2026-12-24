@@ -261,7 +261,7 @@ test('AI가 후보에 없는 번호를 골라도 끼울 명소로 읽지 않는�
 test('먼 곳은 대중교통으로 간다고 알려 준다', async () => {
   let system = ''
   await planCourse(request, [at('a', 'food'), at('b', 'cafe')], async (prompt) => { system = prompt.system; return [pick(1), pick(2)] })
-  expect(system).toContain('1.5km가 넘으면 대중교통으로 15분에 1km당 3분을 더합니다')
+  expect(system).toContain('1.5km가 넘으면 대중교통으로 18분에 1km당 4분을 더합니다')
 })
 
 test('이미 들르는 체인점의 다른 지점으로는 채우지 않는다', async () => {

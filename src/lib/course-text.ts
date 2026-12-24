@@ -23,7 +23,8 @@ export function reasonText({ reason, start, end }: { reason: string; start: numb
   return wrong ? '' : reason
 }
 
-export const travelText = ({ mode, minutes }: Travel) => `${mode === 'walk' ? '걸어서' : '대중교통으로'} 약 ${minutes}분`
+export const travelText = ({ mode, minutes, transfers, exact }: Travel) =>
+  `${mode === 'walk' ? '걸어서' : '대중교통으로'} ${exact ? '' : '약 '}${minutes}분${transfers ? `, 환승 ${transfers}번` : ''}`
 
 export const courseTitle = (areaId: Area['id']) => `${AREAS.find(({ id }) => id === areaId)!.name} 하루코스`
 

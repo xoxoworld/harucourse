@@ -15,8 +15,8 @@ function travelMinutes(a: Point, b: Point) {
   const north = (b.lat - a.lat) * 111.195
   const east = (b.lng - a.lng) * 111.195 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180)
   const km = Math.hypot(north, east)
-  const walk = Math.ceil((km * 1300) / 67)
-  return walk <= 30 ? walk : Math.ceil(15 + km * 3)
+  const walk = Math.ceil(km && 1 + (km * 1300) / 67)
+  return walk <= 30 ? walk : Math.ceil(18 + km * 4)
 }
 
 function hoursProblem(stop: PlannedStop, date: string) {

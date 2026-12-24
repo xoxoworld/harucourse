@@ -8,7 +8,7 @@ export const FAKE_SDK = `
     load: (ready) => ready(), LatLng,
     LatLngBounds: class { extend() {} },
     Map: class { constructor(el) { this.el = el } setBounds() {} panTo() {} setCenter() {} relayout() {} getProjection() { const scale = window.fakeScale ?? 100000; return { containerPointFromCoords: ({ lat, lng }) => ({ x: lng * scale, y: lat * scale }) } } },
-    Polyline: class { setMap() {} },
+    Polyline: class { setMap() {} setPath(path) { window.fakePath = path.map(({ lat, lng }) => [lat, lng]) } },
     CustomOverlay: class { constructor({ content, map }) { this.content = content; map?.el.append(content) } setPosition() {} setMap(map) { map ? map.el.append(this.content) : this.content.remove() } },
   } }`
 

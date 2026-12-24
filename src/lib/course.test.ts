@@ -12,7 +12,7 @@ test('이동 시간을 더해 이어 붙인다', () => {
   expect(build([place('a'), place('b', '10:00~22:00', 600)], [['a', 60], ['b', 30]])).toEqual({
     stops: [
       { placeId: 'a', start: t(12), end: t(13), hours: 'open', restKnown: true, travel: null },
-      { placeId: 'b', start: t(13, 15), end: t(13, 45), hours: 'open', restKnown: true, travel: { mode: 'walk', minutes: 12 } },
+      { placeId: 'b', start: t(13, 15), end: t(13, 45), hours: 'open', restKnown: true, travel: { mode: 'walk', minutes: 13 } },
     ],
     problems: [],
   })
@@ -66,5 +66,5 @@ test('후보에 없는 곳, 두 번 고른 곳, 이상한 머무는 시간은 �
 test('뺀 곳을 건너뛰고 앞의 장소에서 바로 이동한다', () => {
   const places = [place('a'), place('b', '20:00~22:00', 1200), place('c', '10:00~22:00', 600)]
   const { stops } = build(places, [['a', 60], ['b', 60], ['c', 60]])
-  expect(stops[1]).toMatchObject({ placeId: 'c', start: t(13, 15), travel: { minutes: 12 } })
+  expect(stops[1]).toMatchObject({ placeId: 'c', start: t(13, 15), travel: { minutes: 13 } })
 })
