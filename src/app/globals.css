@@ -100,11 +100,21 @@ legend { padding: 0; }
 .tastes { display: grid; grid-template-columns: 1fr 1fr; }
 .tastes label { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
 .tastes input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--line); }
+.must { display: grid; gap: 0.75rem; }
+.must legend { margin-bottom: 0.375rem; }
+.must h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
+.must :is(ul, ol) { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--platform); }
+.must li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--platform); }
+.must li p { flex: 1 1 10rem; }
+.must li span { display: block; font-size: 0.875rem; color: var(--muted); }
+.must button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; justify-self: start; }
 .hint { font-size: 0.875rem; color: var(--muted); }
 :is(.field, .when) + .hint { margin-top: -0.75rem; }
 .error { color: var(--error); font-weight: 600; }
 /* 화면 낭독기가 바뀐 글을 읽도록 빈 채로도 남겨 둔다. */
 .error:empty, .hint:empty { margin-top: -1.25rem; }
+.must .field + .hint { margin-top: 0; }
+.must .hint:empty { margin-top: -0.75rem; }
 a.make { display: grid; place-content: center; text-decoration: none; }
 .make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
 .make[aria-disabled='true'] { background: var(--muted); cursor: progress; }

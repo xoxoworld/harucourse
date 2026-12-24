@@ -54,7 +54,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   useEffect(() => heading.current?.focus(), [])
 
   const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
-  const [pinned, setPinned] = useState<string[]>([])
+  // 꼭 갈 곳은 고정해 둔다. 아니면 "모두 다시 짜기"가 지금 코스의 곳을 피하면서 꼭 갈 곳부터 뺀다.
+  const [pinned, setPinned] = useState(() => first.stops.map(({ placeId }) => placeId).filter((id) => request.must?.includes(id)))
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState<{ id: string; stops: PlannedStop[] | null } | null>(
     resumed?.saved ? { id: resumed.saved.id, stops: resumed.saved.changed ? null : first.stops } : null,

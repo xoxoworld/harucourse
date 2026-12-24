@@ -10,11 +10,12 @@ export const LAST_END = 24 * 60
 export const TIME_STEP = 30
 export const MAX_DAYS_AHEAD = 90
 export const MAX_NOTE = 100
+export const MAX_MUST = 3
 export const MIN_LENGTH = 3 * 60
 export const MAX_LENGTH = 12 * 60
 
-/** 시각은 0시부터 지난 분 */
-export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string }
+/** 시각은 0시부터 지난 분. must는 꼭 갈 곳의 장소 번호 */
+export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string; must?: string[] }
 
 const DAY_MS = 86_400_000
 /** 서울은 서머타임이 없어 늘 UTC+9다. */
@@ -47,6 +48,8 @@ const schema = (now: Date, started: boolean) => {
       tastes: z.array(z.enum(TASTES, '취향을 확인해 주세요'), '취향을 골라 주세요').min(1, '취향을 하나 이상 골라 주세요')
         .refine((tastes) => new Set(tastes).size === tastes.length, '취향이 겹칩니다'),
       note: z.string('요청을 확인해 주세요').trim().max(MAX_NOTE, `요청은 ${MAX_NOTE}자까지 쓸 수 있습니다`),
+      must: z.array(z.string().regex(/^\d{1,20}$/, '꼭 갈 곳을 확인해 주세요'), '꼭 갈 곳을 확인해 주세요').max(MAX_MUST, `꼭 갈 곳은 ${MAX_MUST}곳까지 넣을 수 있습니다`)
+        .refine((must) => new Set(must).size === must.length, '꼭 갈 곳이 겹칩니다').optional(),
     }, '조건을 확인해 주세요')
     .refine(({ start, end }) => end - start >= MIN_LENGTH && end - start <= MAX_LENGTH, '시각은 3시간에서 12시간 사이로 골라 주세요')
     .refine(({ date, start }) => started || start >= earliestStart(date, now), '이미 지난 시각입니다. 시작 시각을 늦춰 주세요')

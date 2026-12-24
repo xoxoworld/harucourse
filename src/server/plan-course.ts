@@ -24,6 +24,11 @@ export type PlannedStop = Stop & {
 }
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
+/** 고정한 곳. 꼭 갈 곳은 아직 머무는 시간이 없어 AI가 정한다. */
+type Keep = Pick<KeptPlace, 'placeId'> & Partial<KeptPlace>
+/** AI는 답했지만 지킬 수 있는 코스가 되지 않았다. */
+export class PlanError extends Error {}
+
 export const MIN_STOPS = 2
 const MAX_STOPS = 8
 const MAX_IDLE = 120
@@ -91,11 +96,11 @@ function inputFor(request: CourseRequest, candidates: Candidate[]) {
 
 const safeReason = (reason: string) => (/http|</i.test(reason) ? '' : reason.trim().slice(0, MAX_REASON))
 
-/** 고정한 곳만 남으면 다시 짠 것이 아니라 지금 코스를 줄인 것이다. */
-const nothingNew = (stops: Stop[], keep: KeptPlace[]) => keep.length > 0 && stops.length <= keep.length
+/** 고정한 곳만 남으면 다시 짠 것이 아니라 지금 코스를 줄인 것이다. 처음 짤 때의 꼭 갈 곳은 그것만으로 차도 된다. */
+const nothingNew = (stops: Stop[], keep: Keep[]) => keep.some(({ stayMinutes }) => stayMinutes) && stops.length <= keep.length
 
 /** 고른 번호를 일정으로 바꾸고, 화면에 필요한 정보를 붙인다. */
-export function arrange(request: CourseRequest, candidates: Candidate[], suggestions: Suggestion[], keep: KeptPlace[] = []) {
+export function arrange(request: CourseRequest, candidates: Candidate[], suggestions: Suggestion[], keep: Keep[] = []) {
   const idOf = (number: number) => candidates[number - 1]?.id ?? `번호 ${number}`
   const { stops, problems } = buildCourse(
     { ...request, places: candidates },
@@ -127,8 +132,34 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   return { stops: planned, dropped, feedback, missing: missing.length }
 }
 
+/**
+ * AI가 고정한 곳을 빼거나 못 가는 순서에 두면 코드가 자리를 찾는다. 다시 물어도 같은 실수를 했다(docs/stage7b-result.md).
+ * 나머지는 AI가 고른 순서 그대로 두되, 자리가 없으면 뒤에서부터 뺀다. 그래도 없으면 AI의 답을 그대로 돌려준다.
+ */
+function placeKeep(request: CourseRequest, candidates: Candidate[], picked: Suggestion[], keep: Keep[]): Suggestion[] {
+  const numbers = keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1)
+  const check = (picks: Suggestion[]) => ({ picks, ...arrange(request, candidates, picks, keep) })
+  const place = (picks: Suggestion[], number: number) => {
+    const now = check(picks)
+    if (now.stops.some(({ placeId }) => placeId === candidates[number - 1].id)) return picks
+    const pick = picks.find((other) => other.number === number) ?? { number, stayMinutes: FILL_STAY, reason: '' }
+    const rest = picks.filter((other) => other.number !== number)
+    return [now, ...[...rest, pick].map((_, i) => check(rest.toSpliced(i, 0, pick)))]
+      .sort((a, b) => a.missing - b.missing || b.stops.length - a.stops.length || endOf(a) - endOf(b))[0].picks
+  }
+  const endOf = ({ stops }: { stops: Stop[] }) => stops.at(-1)?.end ?? 0
+  for (let picks = picked; ;) {
+    // 한 곳을 놓아야 다른 곳의 자리가 생기기도 해서 고정한 곳의 수만큼 되풀이한다.
+    const placed = numbers.flatMap(() => numbers).reduce(place, picks)
+    if (!check(placed).missing) return placed
+    const last = picks.findLastIndex(({ number }) => !numbers.includes(number))
+    if (last < 0) return picked
+    picks = picks.toSpliced(last, 1)
+  }
+}
+
 /** 시간이 많이 남으면 끝에 한 곳씩 더한다. AI에게 더 채우라고 하면 새로 어긋나기도 했다(docs/stage4-accuracy.md). */
-function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candidate[], picked: Suggestion[], keep: KeptPlace[]) {
+function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candidate[], picked: Suggestion[], keep: Keep[]) {
   const pool = [...candidates, ...breaks]
   // AI가 지어낸 번호가 breaks를 가리키지 않게 한다.
   let suggestions = picked.filter(({ number }) => number <= candidates.length)
@@ -164,19 +195,20 @@ function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candid
 
 /** AI에게 묻고 코드로 검사한다. 어긋나면 이유를 붙여 한 번만 다시 묻고, 남는 시간은 코드가 채운다. breaks는 채울 때만 쓰는, 고르지 않은 취향의 곳이다. */
 export async function planCourse(
-  request: CourseRequest, candidates: Candidate[], ask: AskAi, keep: KeptPlace[] = [], breaks: Candidate[] = [],
+  request: CourseRequest, candidates: Candidate[], ask: AskAi, keep: Keep[] = [], breaks: Candidate[] = [],
 ): Promise<PlannedCourse> {
   const input = {
     ...inputFor(request, candidates),
     ...(keep.length && { keep: keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1) }),
   }
-  const previous = await ask({ system: SYSTEM, input: JSON.stringify(input) })
-  let suggestions = previous
-  let best = arrange(request, candidates, previous, keep)
+  const answer = async (more: object = {}) =>
+    placeKeep(request, candidates, await ask({ system: SYSTEM, input: JSON.stringify({ ...input, ...more }) }), keep)
+  let suggestions = await answer()
+  let best = arrange(request, candidates, suggestions, keep)
 
   if (best.feedback.length) {
     try {
-      const retry = await ask({ system: SYSTEM, input: JSON.stringify({ ...input, previous, problems: best.feedback }) })
+      const retry = await answer({ previous: suggestions, problems: best.feedback })
       const second = arrange(request, candidates, retry, keep)
       const better = best.missing - second.missing || second.stops.length - best.stops.length
       if (better >= 0) {
@@ -187,8 +219,8 @@ export async function planCourse(
       // 첫 결과에서 갈 수 있는 곳만으로 보여 준다.
     }
   }
-  if (best.missing) throw new Error('고정한 곳을 지키는 일정을 짜지 못했습니다')
-  if (nothingNew(best.stops, keep)) throw new Error('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
-  if (best.stops.length < MIN_STOPS) throw new Error(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
+  if (best.missing) throw new PlanError('고정한 곳을 지키는 일정을 짜지 못했습니다')
+  if (nothingNew(best.stops, keep)) throw new PlanError('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
+  if (best.stops.length < MIN_STOPS) throw new PlanError(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
   return { stops: fillDay(request, candidates, breaks, suggestions, keep), dropped: best.dropped }
 }
