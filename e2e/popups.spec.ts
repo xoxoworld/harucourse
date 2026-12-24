@@ -69,6 +69,7 @@ test('지도에서 위치를 골라 등록하고, 이어서 하나 더 등록한
   await expect(page.getByRole('button', { name: '등록', exact: true })).toHaveCSS('background-color', 'rgb(23, 35, 63)')
   const tops = await page.locator('.moves button').evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))
   expect(new Set(tops).size).toBe(1)
+  await expect(page.getByRole('button', { name: '등록', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '등록', exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
 
   await expect(page).toHaveURL('/popups')
@@ -144,6 +145,7 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
     await page.getByRole('button', { name }).press('Enter')
     await expect(where(page)).toHaveText(text)
   }
+  await expect(page.getByRole('button', { name: '등록', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '등록', exact: true }).press('Enter')
   await expect(items(page)).toContainText('종로3가역에서 북동쪽으로 약 110m')
   await expect(items(page)).toContainText('영업시간 미확인')
