@@ -10,3 +10,5 @@ src/generated/
 test-results/
 playwright-report/
 measurements/
+# 애플 가이드라인 원문이 들어 있어 올리지 않는다. skills-lock.json으로 다시 설치한다.
+.claude/skills/
