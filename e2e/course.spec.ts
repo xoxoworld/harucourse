@@ -225,6 +225,12 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   await makeButton(page).click()
   await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
   expect(sent).toMatchObject({ areaId: 'jongno' })
+
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '동북' }).check()
+  await makeButton(page).click()
+  await expect(page.getByRole('heading', { name: '성북 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'seongbuk' })
 })
 
 test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만들 수 있다', async ({ page }) => {
