@@ -25,8 +25,8 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
 
   useEffect(() => {
     let left = false
-    // 휴대폰을 눕히거나 창을 넓히면 지도도 새 크기에 맞춘다.
-    const resized = new ResizeObserver(() => { drawn.current?.map.relayout(); drawn.current?.show(latest.current.selected) })
+    // 휴대폰을 눕히거나 창을 넓히면 새 크기에 모든 핀이 보이게 맞춘다.
+    const resized = new ResizeObserver(() => { drawn.current?.map.relayout(); drawn.current?.show(null) })
     const el = box.current!
     loadSdk().then((maps) => {
       if (left) return
