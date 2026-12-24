@@ -193,7 +193,7 @@ test('API: 예시 코스는 AI를 부르지도, 횟수를 쓰지도 않는다', 
   const response = await sample('seongsu', tomorrow)
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600, s-maxage=3600')
   expect(await response.json()).toMatchObject({ source: 'sample', notice: 'AI 없이 미리 골라 둔 곳으로 짠 예시 코스를 보여 드립니다.' })
-  for (const bad of [sample('seongsu', '2020-01-01'), sample('busan', tomorrow), sample('seongsu', tomorrow, '?1')]) expect((await bad).status).toBe(400)
+  for (const bad of [sample('seongsu', '2020-01-01'), sample('busan', tomorrow), sample('seongsu', tomorrow, '?1'), sample('seongsu', tomorrow, `?1/api/courses/sample/seongsu/${tomorrow}`)]) expect((await bad).status).toBe(400)
   expect(fetched).not.toHaveBeenCalled()
   fetched.mockRestore()
   expect(await db.usage.count()).toBe(0)

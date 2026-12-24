@@ -94,7 +94,7 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
 
   useEffect(() => drawn.current?.draw(routes), [routes])
 
-  if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
+  if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 위치는 자세한 일정의 카카오맵 링크로 볼 수 있습니다.</p>
   return (
     <section aria-label="지도" className="map">
       {!ready && <p className="map-wait">지도를 불러오고 있습니다.</p>}

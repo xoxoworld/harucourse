@@ -12,7 +12,8 @@ const MENU = [
 ]
 
 export function HomeLink({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-current'?: 'page' }) {
-  return <Link href="/" className={className} {...rest} onClick={() => { if (location.pathname === '/') window.dispatchEvent(new Event(HOME_AGAIN)) }}>{children}</Link>
+  // 새 탭으로 열 때는 onNavigate가 불리지 않아 보던 코스가 남는다.
+  return <Link href="/" className={className} {...rest} onNavigate={() => { if (location.pathname === '/') window.dispatchEvent(new Event(HOME_AGAIN)) }}>{children}</Link>
 }
 
 /** 휴대폰에서는 화면 아래에 붙고, 넓은 화면에서는 로고 옆에 놓인다. */

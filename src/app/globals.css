@@ -49,7 +49,6 @@ a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 :is(a, button, summary, label):active:not(:disabled, [aria-disabled='true']) { opacity: 0.6; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
-.sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
 /* 내용이 오면 바닥글이 밀려 내려가므로, 처음부터 화면 밖에 둔다. */
 .coming { min-height: 100vh; }
@@ -77,7 +76,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .save button[aria-disabled='true'] { background: var(--muted); cursor: progress; }
 .save p { flex-basis: 100%; text-align: right; font-size: 0.875rem; color: var(--muted); }
 .save a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.page .saved-list { list-style: none; display: grid; gap: 1rem; padding: 0.5rem 0; }
+.page .saved-list { list-style: none; display: grid; gap: 1rem; padding: 0; }
 .page .saved-list a { display: grid; justify-items: start; gap: 0.25rem; padding: 0.875rem 1rem; border-radius: 0.5rem; background: var(--platform); text-decoration: none; }
 .page .saved-list strong { padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-size: 0.875rem; }
 .page .saved-list h2 { margin: 0 0 0.25rem; padding: 0.375rem 0.875rem; border: 0.25rem solid var(--line); border-radius: 1.5rem; background: var(--board); font: 400 1.25rem/1.2 var(--font-sign), sans-serif; }
@@ -189,7 +188,6 @@ legend { padding: 0; }
 .field + .hint { margin-top: -0.75rem; }
 .when + .hint { margin-top: -0.5rem; }
 .error { color: var(--error); font-weight: 600; }
-/* 화면 낭독기가 바뀐 글을 읽도록 빈 채로도 남겨 둔다. */
 /* 그리드 안에서 빈 줄이 간격을 차지하지 않게 한다. 화면 낭독기가 알림을 들으려면 자리는 남아 있어야 한다. */
 :is(.error, .hint, .submit p):empty { position: absolute; }
 .must .field + .hint { margin-top: 0; }
@@ -293,7 +291,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .map > div { width: 100%; height: 100%; }
 /* 카카오맵은 축척과 로고의 폭을 content-box로 셈한다. */
 .map > div :not(.node) { box-sizing: content-box; }
-.map-wait { position: absolute; inset: 0; display: grid; place-content: center; font-size: 0.875rem; color: #4a5670; }
+.map-wait { position: absolute; inset: 0; display: grid; place-content: center; font-size: 0.875rem; color: var(--muted); }
 .node { position: relative; min-width: 2.5rem; height: 2.5rem; padding: 0 0.375rem; border: 0.25rem solid var(--line); border-radius: 1.25rem; background: var(--board); color: var(--ink); white-space: nowrap; font: 400 1.25rem/1 var(--font-sign), sans-serif; cursor: pointer; }
 /* 보이는 크기는 40px이지만 44px까지 눌린다. */
 .node::after { content: ''; position: absolute; inset: -0.375rem; }
@@ -358,7 +356,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .options span { font-size: 0.9375rem; }
 .remake { display: grid; gap: 0.5rem; padding-bottom: 1.5rem; }
 .remake button { min-height: 3rem; border: 0; border-radius: 0.5rem; background: var(--platform); cursor: pointer; }
-.remake button[aria-disabled='true'] { border-color: var(--muted); color: var(--muted); cursor: progress; }
+:is(.remake, .preview-day) button[aria-disabled='true'] { color: var(--muted); cursor: progress; }
 /* 어디를 고치든 결과가 보이도록 화면 아래에 붙는다. */
 .said { position: sticky; bottom: var(--menu); z-index: 2; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--ink); color: var(--board); }
 .said:empty { padding: 0; }
@@ -382,16 +380,15 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .preview { display: none; }
 @media (min-width: 60rem) {
   :root { --menu: 0rem; }
-  .bar { max-width: none; min-height: 4.25rem; }
+  .bar, .footer, .wide { max-width: none; }
+  .bar { min-height: 4.25rem; }
   .menu { position: static; display: flex; height: auto; border: 0; }
   .menu a { min-height: 2.75rem; padding: 0 0.875rem; font-size: 1rem; }
   .menu svg { display: none; }
   .menu [aria-current] { color: var(--ink); box-shadow: inset 0 -0.1875rem var(--line); }
-  body:has(.wide) :is(main, .footer) { max-width: none; }
   main:not(.page) > .make { max-width: 25rem; }
   /* 왼쪽에 조건과 소개, 오른쪽에 예시. 소개를 읽는 동안 예시는 붙어 있는다. */
   .wide { padding-right: 0; }
-  .wide > .page { max-width: 31.5rem; }
   #make:not([hidden]) { display: grid; grid-template-columns: 27.5rem minmax(0, 1fr); column-gap: 1.25rem; }
   #make > * { grid-column: 1; min-width: 0; }
   #make > .preview { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: calc(100vh - 4.25rem); background: var(--platform); }
@@ -405,6 +402,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .preview-day li { display: grid; align-content: start; font-size: 0.9375rem; line-height: 1.45; }
   .preview-day time { margin-top: 0.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .preview-day strong { font-weight: 600; }
+  .preview-day .unsure { color: var(--unsure); font-size: 0.875rem; }
   .preview-day [data-selected='true'] strong { text-decoration: underline var(--line) 0.1875rem; text-underline-offset: 0.25rem; }
   .submit { grid-template-columns: 1fr; }
   .submit .sample { display: none; }
@@ -413,6 +411,9 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .course { display: grid; grid-template-columns: 27.5rem minmax(0, 1fr); column-gap: 1.25rem; }
   .course-body { display: contents; }
   .course > *, .course-body > * { grid-column: 1; min-width: 0; }
-  .course-body > .map { grid-column: 2; grid-row: 1 / span 20; height: 100vh; margin: 0; }
+  .course-body > :is(.map, .notice) { grid-column: 2; grid-row: 1 / span 20; }
+  .course-body > .map { height: 100vh; margin: 0; }
+  .course-body > .notice { align-self: start; margin-right: 1.25rem; }
+  .preview > .notice { place-self: center; margin: 1.25rem; background: var(--board); }
   .plan .stops { padding-top: 0; }
 }

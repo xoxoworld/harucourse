@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clock } from '../src/lib/course-text'
 import type { CourseResult } from '../src/server/make-course'
-import { open, openMore, otherDay } from './course-fixture'
+import { open, openMore, otherDay, said } from './course-fixture'
 import { FAKE_SDK, fakeMap } from './fake-map'
 
 const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
@@ -39,7 +39,7 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   await expect(items).toHaveCount(3)
   await expect(items.nth(0)).toContainText('12:00')
   await expect(items.nth(0)).toContainText('1시간')
-  await expect(page.getByText('3곳 중 1곳은 가는 시각에 문을 엽니다.')).toBeVisible()
+  await expect(page.getByText('3곳 중 1곳은 가는 시각에 문을 여는 것을 확인했습니다.')).toBeVisible()
   await expect(items.nth(1)).toContainText('약 8분')
   await expect(items.nth(1)).toContainText('쉬는 날을 확인하세요')
   await expect(items.nth(2)).toContainText('영업시간을 확인하세요')
@@ -118,9 +118,14 @@ test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 �
   await page.mouse.wheel(0, 300)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
   expect((await box('지도')).y).toBe(0)
+  await page.locator('.stop summary').first().click()
+  await page.getByRole('button', { name: '가게0 뒤로' }).click()
+  await expect(said(page)).toBeInViewport()
+  await expect(said(page)).not.toBeEmpty()
   await blockMap(page)
   await page.reload()
   await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
+  expect((await page.getByText('지도를 불러오지 못했습니다').boundingBox())!.x).toBeGreaterThanOrEqual((await box('일정')).x + (await box('일정')).width)
   await expect(page.getByRole('heading', { name: '가게0' })).toBeVisible()
 })
 
@@ -474,6 +479,23 @@ test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 �
   await map.locator('> div').evaluate((el) => { Object.assign(window, { fakeScale: 100_000 }); el.dispatchEvent(new Event('zoom_changed')) })
   await expect(map.getByRole('button')).toHaveCount(3)
   await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('움직이는 사이 목록이 밀리고 화면이 멈칫해도 고른 장소는 풀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await open(page)
+  await expect(page.getByRole('region', { name: '지도' }).getByRole('button')).toHaveCount(1)
+  await page.evaluate(async () => {
+    const ended = new Promise((done) => window.addEventListener('scrollend', done, { once: true }))
+    document.querySelector<HTMLElement>('.map .node')!.click()
+    await new Promise((done) => setTimeout(done, 40))
+    document.querySelector<HTMLElement>('.result-head')!.style.paddingBottom = '3rem'
+    const until = performance.now() + 500
+    while (performance.now() < until);
+    await ended
+    await new Promise((done) => setTimeout(done, 100))
+  })
+  await expect(page.getByRole('list', { name: '일정' }).getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('핀을 누르면 목록이 부드럽게 움직이고, 동작 줄이기를 켜면 바로 옮긴다', async ({ page }) => {

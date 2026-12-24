@@ -9,7 +9,7 @@ export async function GET(request: Request, { params }: RouteContext<'/api/cours
   const parsed = parseCourseRequest(sampleRequest(area as Area['id'], date), new Date(), { started: true })
   if (!parsed.ok) return Response.json({ message: parsed.message }, { status: 400 })
   // 물음표를 붙이거나 글자를 %로 바꿔 부르면 캐시를 지나 DB를 읽게 되므로 받지 않는다.
-  if (!request.url.endsWith(`/api/courses/sample/${area}/${date}`)) return Response.json({ message: '주소를 확인해 주세요.' }, { status: 400 })
+  if (request.url.includes('?') || !request.url.endsWith(`/api/courses/sample/${area}/${date}`)) return Response.json({ message: '주소를 확인해 주세요.' }, { status: 400 })
   try {
     return Response.json(await sampleCourse(parsed.value, 'AI 없이 미리 골라 둔 곳으로 짠'), { headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } })
   } catch (error) {

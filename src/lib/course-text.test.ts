@@ -23,7 +23,7 @@ test('모르는 것을 확인된 것처럼 말하지 않는다', () => {
   expect(hoursLabel({ hours: 'unknown', restKnown: true })).toBe('영업시간을 확인하세요')
   const [open, unsure] = [{ hours: 'open', restKnown: true }, { hours: 'open', restKnown: false }] as const
   expect(openText([open, open])).toBe('2곳 모두 가는 시각에 문을 엽니다.')
-  expect(openText([open, unsure, { hours: 'unknown', restKnown: true }])).toBe('3곳 중 1곳은 가는 시각에 문을 엽니다.')
+  expect(openText([open, unsure, { hours: 'unknown', restKnown: true }])).toBe('3곳 중 1곳은 가는 시각에 문을 여는 것을 확인했습니다.')
   expect(openText([unsure])).toBe('')
 })
 

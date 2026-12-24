@@ -8,6 +8,7 @@ import { HOME_AGAIN } from '../lib/go-home'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
 import { CourseView, type Resumed } from './course-view'
+import { loadSdk } from './kakao-sdk'
 import type { Account } from './save-course'
 import { Story } from './story'
 
@@ -56,6 +57,8 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     setPending(kind)
     setError('')
     setStopped(false)
+    // 코스를 기다리는 동안 지도도 받아 둔다. 실패는 지도를 그릴 때 알린다.
+    loadSdk().catch(() => {})
     const { signal } = (asking.current = new AbortController())
     try {
       const response = await (kind === 'sample' ? fetch(sampleUrl(request), { signal }) : fetch('/api/courses', { method: 'POST', body: JSON.stringify(request), signal }))

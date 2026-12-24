@@ -47,7 +47,6 @@ test('로그인해야 팝업을 고르고 등록할 수 있다', async ({ page }
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
   await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: '내 팝업' }).click()
   await expect(main(page)).toContainText('등록한 팝업이 없습니다.')
-  await page.goto('/courses')
 })
 
 test('지도에서 위치를 골라 등록하고, 이어서 하나 더 등록한다', async ({ page }) => {

@@ -108,7 +108,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
           <h1 ref={headingRef} tabIndex={-1}><span className="unseen">하루코스 </span>{area.name}</h1>
           <NextStation area={area} step={1} onChange={changeArea} />
         </div>
-        <p className="lead">AI가 문 연 곳만 골라 순서대로 이어 드립니다.</p>
+        <p className="lead">AI가 고른 곳을 여는 시각에 맞춰 잇습니다.</p>
 
         <AreaPicker area={area} onChange={changeArea} />
         <p className="hint" role="status">
@@ -187,7 +187,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
           {pending === 'make' && <Waiting returnTo={makeButton} onStop={onStop} />}
         </div>
       </form>
-      <Preview area={area} date={near[1]} onOpen={onSample} />
+      <Preview area={area} date={near[1]} pending={!!pending} onOpen={onSample} />
     </>
   )
 }

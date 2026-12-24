@@ -25,14 +25,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function Shared({ params }: Pick<Props, 'params'>) {
   const course = await read((await params).shareId)
-  return course ? <SavedCourse course={course} now={new Date().getTime()} /> : <p className="loading">공유가 끝났거나 없는 코스입니다.</p>
+  const again = <Link href="/" className="make">나도 코스 만들기</Link>
+  if (!course) return <main className="page"><h1 className="sign">공유한 코스</h1><p>공유가 끝났거나 없는 코스입니다.</p>{again}</main>
+  return <main className="wide"><SavedCourse course={course} now={new Date().getTime()} />{again}</main>
 }
 
 export default function SharedPage({ params }: Props) {
-  return (
-    <main className="wide">
-      <Suspense fallback={<p className="loading coming">불러오는 중입니다.</p>}><Shared params={params} /></Suspense>
-      <Link href="/" className="make">나도 코스 만들기</Link>
-    </main>
-  )
+  return <Suspense fallback={<main className="wide"><p className="loading coming">불러오는 중입니다.</p></main>}><Shared params={params} /></Suspense>
 }

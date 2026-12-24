@@ -97,7 +97,7 @@ test('API: 동네의 이름 목록을 가까운 곳부터 주고, 캐시를 피�
   expect(places.map(({ id }: { id: string }) => id)).toEqual(['2', '3', '4', '1'])
   expect(places[3]).toEqual({ id: '1', title: '카페', taste: 'cafe', address: '서울 카페' })
   const read = vi.spyOn(db.place, 'findMany').mockRejectedValue(new Error('연결 끊김'))
-  for (const path of ['seongsu?a=1', '%73eongsu']) expect((await get('seongsu', path)).status).toBe(400)
+  for (const path of ['seongsu?a=1', 'seongsu?a=1/api/places/seongsu', '%73eongsu']) expect((await get('seongsu', path)).status).toBe(400)
   expect((await get('nowhere')).status).toBe(400)
   expect(read).not.toHaveBeenCalled()
   const down = await get('seongsu')

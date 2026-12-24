@@ -20,7 +20,7 @@ export const isOpen = ({ hours, restKnown }: Pick<Stop, 'hours' | 'restKnown'>) 
 export function openText(stops: Pick<Stop, 'hours' | 'restKnown'>[]) {
   const open = stops.filter(isOpen).length
   if (!open) return ''
-  return open === stops.length ? `${open}곳 모두 가는 시각에 문을 엽니다.` : `${stops.length}곳 중 ${open}곳은 가는 시각에 문을 엽니다.`
+  return open === stops.length ? `${open}곳 모두 가는 시각에 문을 엽니다.` : `${stops.length}곳 중 ${open}곳은 가는 시각에 문을 여는 것을 확인했습니다.`
 }
 
 export function stayText(minutes: number) {

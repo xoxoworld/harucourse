@@ -24,7 +24,7 @@ export function Story() {
         </div>
         <ol className="story-steps">
           <li><strong>동네를 고릅니다.</strong> 역 하나가 하루의 시작입니다.</li>
-          <li><strong>문 연 곳만 남깁니다.</strong> 쉬는 날과 영업시간을 보고, 모르면 모른다고 적습니다.</li>
+          <li><strong>닫는 곳은 뺍니다.</strong> 쉬는 날과 영업시간을 보고, 모르면 모른다고 적습니다.</li>
           <li><strong>갈 수 있는 순서로 잇습니다.</strong> 머무는 시간과 이동 시간까지 맞춥니다.</li>
         </ol>
         <a className="make" href="#make">코스 만들기</a>

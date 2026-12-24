@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { course, otherDay } from './course-fixture'
+import { course, open, otherDay } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 test('표지판의 이웃 동네로 옮겨 가고, 끝에서는 같은 권역의 반대쪽으로 돈다', async ({ page }) => {
@@ -57,6 +57,22 @@ test('로고와 만들기를 누르면 코스에서 조건으로 돌아가고, �
   await expect(menu.locator('[aria-current]')).toHaveText('내 코스')
 })
 
+test('새 탭으로 열거나 다른 화면에 다녀와도 보던 코스는 남는다', async ({ page, context }) => {
+  await open(page)
+  const menu = page.getByRole('navigation', { name: '메뉴' })
+  const [make, plan] = [menu.getByRole('link', { name: '만들기' }), page.getByRole('list', { name: '일정' })]
+  const tab = context.waitForEvent('page')
+  await make.click({ modifiers: ['ControlOrMeta'] })
+  await (await tab).close()
+  await expect(plan).toBeVisible()
+  await menu.getByRole('link', { name: '내 코스' }).click()
+  await expect(page).toHaveURL('/courses')
+  await make.click()
+  await expect(plan).toBeVisible()
+  await make.click()
+  await expect(plan).toHaveCount(0)
+})
+
 test('첫 화면은 스크롤하지 않아도 더 자세히까지 보이고, 메뉴가 바닥글을 가리지 않는다', async ({ page }) => {
   await page.goto('/')
   const { bottom, cover } = await page.locator('.details').evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, cover: document.querySelector('.submit')!.getBoundingClientRect().top }))
@@ -78,7 +94,7 @@ test('PC 첫 화면은 마지막에 고른 동네의 예시를 보여 주고, �
   await page.route('**/api/courses/sample/**', async (route) => {
     const late = route.request().url().includes('/konkuk/')
     if (late) await new Promise((done) => setTimeout(done, 800))
-    await route.fulfill({ json: { ...course, source: 'sample', stops: course.stops.map((each, i) => ({ ...each, lat: each.lat + i * 0.01, ...(late && { title: '늦게 온 곳' }) })) } }).catch(() => {})
+    await route.fulfill({ json: { ...course, source: 'sample', stops: course.stops.map((each, i) => ({ ...each, lat: each.lat + i * 0.01, ...(i === 1 && { hours: 'unknown' }), ...(late && { title: '늦게 온 곳' }) })) } }).catch(() => {})
   })
   await page.goto('/')
   const preview = page.getByRole('region', { name: '예시 코스' })
@@ -89,11 +105,24 @@ test('PC 첫 화면은 마지막에 고른 동네의 예시를 보여 주고, �
   await page.waitForTimeout(1_000)
   await expect(preview.getByRole('heading', { name: '상봉에서 보내는 하루, 예시' })).toBeVisible()
   await expect(preview.getByText('늦게 온 곳')).toHaveCount(0)
+  await expect(preview.getByText('AI 없이 짠 코스입니다.')).toBeVisible()
+  await expect(preview.getByText('영업시간을 확인하세요')).toHaveCount(1)
   await preview.getByRole('button', { name: '2번 성수연방' }).click()
   await expect(preview.locator('[data-selected="true"]')).toContainText('성수연방')
   expect(routes).toBe(0)
   await preview.getByRole('button', { name: '이 코스 자세히 보기' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '상봉 하루코스' })).toBeFocused()
+})
+
+test('PC에서 첫 화면을 거쳐 가도 다른 화면의 폭은 그대로다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await fakeMap(page)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '코스 만들기' })).toBeEnabled()
+  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: '내 코스' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: '내 코스' })).toBeVisible()
+  // 떠난 화면은 숨은 채로 남아 있다.
+  expect((await page.getByRole('main').boundingBox())!.width).toBeLessThanOrEqual(544)
 })
 
 test('PC에서 예시를 받지 못해도 코스를 만들 수 있고, 휴대폰에서는 예시를 받지 않는다', async ({ page }) => {

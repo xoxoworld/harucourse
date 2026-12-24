@@ -98,7 +98,11 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   for (const gone of [url, url.replace(/[^/]+$/, 'x')]) {
     await guest.goto(gone)
     await expect(main).toContainText('공유가 끝났거나 없는 코스입니다.')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('공유한 코스')
   }
+  await guest.goto(page.url())
+  await expect(main).toContainText('저장한 코스를 보려면 로그인하세요.')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('내 코스')
   await guest.context().close()
 })
 
@@ -217,10 +221,11 @@ test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날�
   await db.savedCourse.update({ where: { id }, data: { shareId, date: today, stops: [first, { ...second, start: 800, end: 860 }] } })
   await page.clock.install({ time: at('11:00') })
   await page.goto(`/courses/${id}`)
-  await page.clock.runFor(30_000)
-  await expect(now).toContainText('12:00에 시작합니다.')
+  await expect(now).toBeVisible()
   // 오늘 안내가 지도를 아래로 밀어내지 않는다.
   expect((await page.getByRole('region', { name: '지도' }).boundingBox())!.y).toBeLessThan(300)
+  await page.clock.runFor(30_000)
+  await expect(now).toContainText('12:00에 시작합니다.')
   for (const [time, text] of [['12:10', '13:11에 출발, 성수연방까지 걸어서 9분'], ['13:15', '13:20까지 도착'], ['13:30', '14:20에 코스가 끝납니다.'], ['14:20', '오늘 코스가 끝났습니다.']]) {
     await page.clock.setSystemTime(at(time))
     await page.clock.runFor(21_000)
