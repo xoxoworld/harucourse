@@ -34,8 +34,8 @@ export default function CoursesPage() {
     <main className="page">
       <h1 className="sign">내 코스</h1>
       <Suspense fallback={<p>불러오는 중입니다.</p>}><Courses /></Suspense>
+      <Link href="/" className="make">코스 만들기</Link>
       <p><Link href="/popups">내 팝업</Link></p>
-      <p><Link href="/">코스 만들기</Link></p>
     </main>
   )
 }

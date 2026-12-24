@@ -10,8 +10,8 @@ export const LAST_END = 24 * 60
 export const TIME_STEP = 30
 export const MAX_DAYS_AHEAD = 90
 export const MAX_NOTE = 100
-const MIN_LENGTH = 3 * 60
-const MAX_LENGTH = 12 * 60
+export const MIN_LENGTH = 3 * 60
+export const MAX_LENGTH = 12 * 60
 
 /** 시각은 0시부터 지난 분 */
 export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string }
@@ -24,6 +24,13 @@ const seoulTime = (now: Date) => new Date(now.getTime() + 9 * 3_600_000)
 export function dateRange(now: Date) {
   const today = seoulTime(now).toISOString().slice(0, 10)
   return { first: today, last: new Date(Date.parse(today) + MAX_DAYS_AHEAD * DAY_MS).toISOString().slice(0, 10) }
+}
+
+/** 그날 고를 수 있는 가장 이른 시작 시각. 오늘이면 지금보다 늦은 다음 칸이다. */
+export function earliestStart(date: string, now: Date) {
+  if (date !== dateRange(now).first) return FIRST_START
+  const seoul = seoulTime(now)
+  return Math.max(FIRST_START, Math.ceil((seoul.getUTCHours() * 60 + seoul.getUTCMinutes()) / TIME_STEP) * TIME_STEP)
 }
 
 const time = z.number('시각을 골라 주세요').int('시각은 30분 단위로 골라 주세요').min(FIRST_START, '시각은 10시부터 고를 수 있습니다')
@@ -42,10 +49,7 @@ const schema = (now: Date, started: boolean) => {
       note: z.string('요청을 확인해 주세요').trim().max(MAX_NOTE, `요청은 ${MAX_NOTE}자까지 쓸 수 있습니다`),
     }, '조건을 확인해 주세요')
     .refine(({ start, end }) => end - start >= MIN_LENGTH && end - start <= MAX_LENGTH, '시각은 3시간에서 12시간 사이로 골라 주세요')
-    .refine(({ date, start }) => {
-      const seoul = seoulTime(now)
-      return started || date !== first || start >= seoul.getUTCHours() * 60 + seoul.getUTCMinutes()
-    }, '이미 지난 시각입니다. 시작 시각을 늦춰 주세요')
+    .refine(({ date, start }) => started || start >= earliestStart(date, now), '이미 지난 시각입니다. 시작 시각을 늦춰 주세요')
 }
 
 /** started: 이미 만든 코스를 고치는 중이라 시작 시각이 지났어도 된다. */

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseCourseRequest } from './course-request'
+import { earliestStart, parseCourseRequest } from './course-request'
 
 const now = new Date('2027-01-03T15:30:00Z') // 서울 1월 4일 00:30
 const valid = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food', 'cafe'], note: '' }
@@ -33,6 +33,12 @@ test('오늘인데 시작 시각이 지났으면 알려 준다', () => {
   expect(message({}, noon)).toBe('이미 지난 시각입니다. 시작 시각을 늦춰 주세요')
   expect(message({ start: 750 }, noon)).toBeNull()
   expect(message({ date: '2027-01-05' }, noon)).toBeNull()
+})
+
+test('오늘이면 지금보다 늦은 첫 시각부터 고를 수 있다', () => {
+  const at = (time: string, date = '2027-01-04') => earliestStart(date, new Date(`2027-01-04T${time}:00+09:00`))
+  expect([at('08:00'), at('12:00'), at('12:01'), at('12:30'), at('23:45')]).toEqual([600, 720, 750, 750, 1440])
+  expect(at('12:01', '2027-01-05')).toBe(600)
 })
 
 test('동네, 취향, 요청 글', () => {

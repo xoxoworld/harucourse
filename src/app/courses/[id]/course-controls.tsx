@@ -1,13 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 export function CourseControls({ id, shareId: first }: { id: string; shareId: string | null }) {
   const router = useRouter()
   const [shareId, setShareId] = useState(first)
-  const [asking, setAsking] = useState(false)
+  // 묻다가 그만두면(false) 다시 나온 버튼으로 초점이 돌아온다.
+  const [asking, setAsking] = useState<boolean | null>(null)
+  const warning = useId()
   const [said, setSaid] = useState('')
   const busy = useRef(false)
   const address = useRef<HTMLInputElement>(null)
@@ -69,12 +71,13 @@ export function CourseControls({ id, shareId: first }: { id: string; shareId: st
         <button ref={shareButton} type="button" onClick={() => share(true)}>공유 링크 만들기</button>
       )}
       {asking ? (
-        <p>
-          <button type="button" onClick={remove}>코스 삭제</button>
+        <div className="danger">
+          <p id={warning}>{shareId && '공유한 주소로도 볼 수 없게 됩니다. '}삭제하면 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby={warning} onClick={remove}>코스 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
-        </p>
+        </div>
       ) : (
-        <button type="button" onClick={() => setAsking(true)}>삭제</button>
+        <button type="button" autoFocus={asking === false} onClick={() => setAsking(true)}>삭제</button>
       )}
       <p className="said" role="status">{said}</p>
     </section>

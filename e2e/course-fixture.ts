@@ -23,6 +23,8 @@ export async function open(page: Page, made: CourseResult = course) {
   await page.getByRole('button', { name: '코스 만들기' }).click()
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
   await expect(items).toHaveCount(made.stops.length)
+  // 고치기 버튼은 접혀 있다. 접힌 모습은 course.spec.ts에서 따로 본다.
+  await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
   return items
 }
 export const said = (page: Page) => page.locator('.said')

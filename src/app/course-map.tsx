@@ -1,21 +1,25 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { groupPins, pinText } from '../lib/group-pins'
 import type { PlannedStop } from '../server/plan-course'
-import { loadSdk, type KakaoMap, type LatLng } from './kakao-sdk'
+import { loadSdk, type KakaoMap, type LatLng, type Overlay } from './kakao-sdk'
 
 const LINE_COLOR = '#c4005a'
+/** .node의 지름. 글자를 키우면 핀도 커진다. */
+const PIN_REM = 2.5
 
 type Props = { stops: PlannedStop[]; selected: number | null; onSelect: (index: number) => void }
 
 export function CourseMap({ stops, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
-  const drawn = useRef<{ map: KakaoMap; positions: LatLng[]; pins: HTMLButtonElement[] } | null>(null)
-  const select = useRef(onSelect)
+  const drawn = useRef<{ map: KakaoMap; positions: LatLng[]; mark: (selected: number | null) => void } | null>(null)
+  const latest = useRef({ selected, onSelect })
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
+  const [pressed, setPressed] = useState<number | null>(null)
 
-  useEffect(() => { select.current = onSelect })
+  useEffect(() => { latest.current = { selected, onSelect } })
 
   useEffect(() => {
     let left = false
@@ -28,18 +32,33 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
       positions.forEach((position) => bounds.extend(position))
       map.setBounds(bounds)
       new maps.Polyline({ map, path: positions, strokeWeight: 5, strokeColor: LINE_COLOR, strokeOpacity: 0.9 })
-      const pins = stops.map((stop, i) => {
-        const pin = document.createElement('button')
-        pin.type = 'button'
-        pin.className = 'node'
-        pin.textContent = String(i + 1)
-        pin.setAttribute('aria-label', `${i + 1}번 ${stop.title}`)
-        pin.setAttribute('aria-pressed', 'false')
-        pin.onclick = () => select.current(i)
-        new maps.CustomOverlay({ map, position: positions[i], content: pin, clickable: true })
-        return pin
-      })
-      drawn.current = { map, positions, pins }
+      let pins: { group: number[]; button: HTMLButtonElement; overlay: Overlay }[] = []
+      const mark = (chosen: number | null) => pins.forEach(({ group, button }) => button.setAttribute('aria-pressed', String(chosen !== null && group.includes(chosen))))
+      // 겹치는 핀은 하나로 묶고, 누를 때마다 묶인 다음 장소를 고른다.
+      const drawPins = () => {
+        pins.forEach(({ overlay }) => overlay.setMap(null))
+        const projection = map.getProjection()
+        const size = PIN_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
+        pins = groupPins(positions.map((position) => projection.containerPointFromCoords(position)), size).map((group) => {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'node'
+          button.textContent = pinText(group)
+          button.setAttribute('aria-label', group.map((i) => `${i + 1}번 ${stops[i].title}`).join(', '))
+          button.onclick = () => {
+            const { selected: now, onSelect: select } = latest.current
+            const next = group[(now === null ? 0 : group.indexOf(now) + 1) % group.length]
+            setPressed(next)
+            select(next)
+          }
+          const overlay = new maps.CustomOverlay({ map, position: positions[group[0]], content: button, clickable: true })
+          return { group, button, overlay }
+        })
+        mark(latest.current.selected)
+      }
+      drawPins()
+      maps.event.addListener(map, 'zoom_changed', drawPins)
+      drawn.current = { map, positions, mark }
       setReady(true)
     }).catch(() => { if (!left) setFailed(true) })
     return () => {
@@ -51,10 +70,16 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
 
   useEffect(() => {
     if (!drawn.current) return
-    drawn.current.pins.forEach((pin, i) => pin.setAttribute('aria-pressed', String(i === selected)))
+    drawn.current.mark(selected)
     if (selected !== null) drawn.current.map.panTo(drawn.current.positions[selected])
   }, [selected, ready])
 
   if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
-  return <section aria-label="지도" className="map"><div ref={box} /></section>
+  return (
+    <section aria-label="지도" className="map">
+      <div ref={box} />
+      {/* 묶인 핀은 이름이 그대로라, 눌러서 고른 장소를 따로 알린다. */}
+      <p className="unseen" role="status">{selected !== null && selected === pressed && `${selected + 1}번 ${stops[selected].title}`}</p>
+    </section>
+  )
 }

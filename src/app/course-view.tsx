@@ -11,8 +11,9 @@ import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
-import { StopItem } from './stop-item'
+import { showStop, StopItem } from './stop-item'
 import { useGoogleSignIn } from './use-google-sign-in'
+import { STOPPED, Waiting } from './waiting'
 
 const DROPPED: Partial<Record<Problem['reason'], string>> = {
   closed: '영업시간이 맞지 않아 뺀 곳',
@@ -63,6 +64,9 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const [signedOut, setSignedOut] = useState(false)
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
+  const remaking = useRef<AbortController>(null)
+  const remakeButton = useRef<HTMLButtonElement>(null)
+  const [waiting, setWaiting] = useState(false)
 
   /** 갈 수 있을 때만 바꾼다. */
   function apply(places: EditPlace[], done: string) {
@@ -87,19 +91,19 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
     focusOn(same.disabled ? other : same)
   }
 
-  async function ask<T>(path: string, body: object, waiting: string, onFail?: (status: number) => void): Promise<T | null> {
+  async function ask<T>(path: string, body: object, doing: string, onFail?: (status: number) => void, signal?: AbortSignal): Promise<T | null> {
     if (busy.current) return null
     busy.current = true
     setPending(true)
-    setSaid(waiting)
+    setSaid(doing)
     try {
-      const response = await fetch(path, { method: 'POST', body: JSON.stringify({ request, ...body }) })
+      const response = await fetch(path, { method: 'POST', body: JSON.stringify({ request, ...body }), signal })
       const answer = await response.json()
       setSaid(response.ok ? '' : answer.message)
       if (!response.ok) onFail?.(response.status)
       return response.ok ? answer : null
     } catch {
-      setSaid('연결을 확인하고 다시 눌러 주세요.')
+      setSaid(signal?.aborted ? STOPPED : '연결을 확인하고 다시 눌러 주세요.')
       return null
     } finally {
       busy.current = false
@@ -122,7 +126,9 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
 
   function swap(index: number, place: EditPlace) {
     if (!busy.current && apply(stops.map(toEditPlace).with(index, place), `${index + 1}번을 바꿈: ${place.title}`)) {
-      focusOn(items.current[index]!.querySelector<HTMLButtonElement>('.swap')!)
+      const item = items.current[index]!
+      item.querySelector('details')!.open = true
+      focusOn(item.querySelector<HTMLButtonElement>('.swap')!)
     }
   }
 
@@ -136,11 +142,14 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   async function remake() {
     if (busy.current || allPinned) return
     setOptions(null)
+    remaking.current = new AbortController()
+    setWaiting(true)
     const kept = stops.filter(({ placeId }) => pinned.includes(placeId))
     const made = await ask<PlannedCourse>('/api/courses/remake', {
       keep: kept.map(({ placeId, start, end }) => ({ placeId, stayMinutes: end - start })),
       avoid: stops.filter((stop) => !kept.includes(stop)).map(({ placeId }) => placeId),
-    }, '다시 짜고 있습니다. 1분 넘게 걸릴 수도 있습니다.')
+    }, '다시 짜고 있습니다. 1분 넘게 걸릴 수도 있습니다.', undefined, remaking.current.signal)
+    setWaiting(false)
     if (!made) return
     setCourse({ ...made, notice: null })
     setStops(made.stops)
@@ -196,7 +205,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   }
 
   return (
-    <article>
+    <article className="course">
       <header className="result-head">
         <h1 ref={heading} tabIndex={-1} className="sign">{courseTitle(request.areaId)}</h1>
         <p>{dayText(request.date)}, {clock(request.start)}부터 {clock(request.end)}까지</p>
@@ -205,57 +214,57 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
       {notice && <p className="notice">{notice}</p>}
 
       {stops.length > 0 && (
-        <>
+        <div className="course-body">
           <CourseMap
             stops={stops}
             selected={selected}
             onSelect={(index) => {
               setSelected(index)
-              items.current[index]?.scrollIntoView({ block: 'nearest' })
+              showStop(items.current[index])
             }}
           />
-          <ol className="stops" aria-label="일정">
-            {stops.map((stop, i) => (
-              <StopItem
-                key={stop.placeId} ref={(el) => { items.current[i] = el }}
-                stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} onSelect={() => setSelected(i)}
-              >
-                <p className="edit">
-                  <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
-                  <button type="button" className="move" disabled={i === stops.length - 1} aria-disabled={pending} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
-                  <button type="button" className="pin" aria-disabled={pending} aria-pressed={pinned.includes(stop.placeId)} aria-label={`${stop.title} 고정`} onClick={() => togglePin(stop.placeId)}>고정</button>
-                  {!pinned.includes(stop.placeId) && <button type="button" className="swap" aria-disabled={pending} aria-expanded={options?.index === i} aria-label={`${stop.title} 바꾸기`} onClick={() => findOthers(i)}>바꾸기</button>}
-                </p>
-                {options?.index === i && (
-                  <div role="group" aria-label={`${stop.title} 대신 갈 곳`} className="options">
-                    {options.places.map((place) => (
-                      <button key={place.placeId} type="button" onClick={() => swap(i, place)}>
-                        <strong>{place.title}</strong> <span>{preview(i, place)}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </StopItem>
-            ))}
-          </ol>
-          <div className="remake">
-            <button type="button" className="make" aria-disabled={pending || allPinned} onClick={remake}>
-              {pinned.length ? '고정한 곳만 두고 다시 짜기' : '모두 다시 짜기'}
-            </button>
-            <p className="hint">
-              {allPinned ? '모두 고정했습니다. 바꿀 곳의 고정을 풀어 주세요.' : '하루 5번 중 1번을 씁니다. 고정한 곳도 시각은 바뀔 수 있습니다.'}
-            </p>
+          <div className="plan">
+            <ol className="stops" aria-label="일정">
+              {stops.map((stop, i) => (
+                <StopItem
+                  key={stop.placeId} ref={(el) => { items.current[i] = el }}
+                  stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} pinned={pinned.includes(stop.placeId)} onSelect={() => setSelected(i)}
+                >
+                  <p className="edit">
+                    <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>
+                    <button type="button" className="move" disabled={i === stops.length - 1} aria-disabled={pending} aria-label={`${stop.title} 뒤로`} onClick={() => moveStop(i, 1)}>뒤로</button>
+                    <button type="button" className="pin" aria-disabled={pending} aria-pressed={pinned.includes(stop.placeId)} aria-label={`${stop.title} 고정`} onClick={() => togglePin(stop.placeId)}>고정</button>
+                    {!pinned.includes(stop.placeId) && <button type="button" className="swap" aria-disabled={pending} aria-expanded={options?.index === i} aria-label={`${stop.title} 바꾸기`} onClick={() => findOthers(i)}>바꾸기</button>}
+                  </p>
+                  {options?.index === i && (
+                    <div role="group" aria-label={`${stop.title} 대신 갈 곳`} className="options">
+                      {options.places.map((place) => (
+                        <button key={place.placeId} type="button" onClick={() => swap(i, place)}>
+                          <strong>{place.title}</strong> <span>{preview(i, place)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </StopItem>
+              ))}
+            </ol>
+            <Suspense>
+              <SaveCourse
+                account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
+                onSave={save} onSignIn={signInAndSave}
+              />
+            </Suspense>
+            <div className="remake">
+              <button ref={remakeButton} type="button" aria-disabled={pending || allPinned} onClick={remake}>
+                {pinned.length ? '고정한 곳만 두고 다시 짜기' : '모두 다시 짜기'}
+              </button>
+              <p className="hint">
+                {allPinned ? '모두 고정했습니다. 바꿀 곳의 고정을 풀어 주세요.' : '하루 5번 중 1번을 씁니다. 고정한 곳도 시각은 바뀔 수 있습니다.'}
+              </p>
+              {waiting && <Waiting returnTo={remakeButton} onStop={() => remaking.current?.abort()} />}
+            </div>
           </div>
-        </>
-      )}
-
-      {stops.length > 0 && (
-        <Suspense>
-          <SaveCourse
-            account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
-            onSave={save} onSignIn={signInAndSave}
-          />
-        </Suspense>
+        </div>
       )}
 
       {Object.entries(DROPPED).map(([reason, label]) => {

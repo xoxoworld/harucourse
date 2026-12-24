@@ -158,6 +158,29 @@ test('고치는 버튼은 한 줄이고, 옮긴 뒤 초점이 간 버튼은 지�
   }
 })
 
+test('다시 짜다 그만두면 코스가 그대로고, 또 짤 수 있다', async ({ page }) => {
+  const items = await open(page)
+  await page.route('**/api/courses/remake', () => {})
+  const again = page.getByRole('button', { name: '모두 다시 짜기' })
+  const stop = page.getByRole('button', { name: '그만두기' })
+  await expect(stop).toHaveCount(0)
+  await again.click()
+  await stop.click()
+  await expect(said(page)).toHaveText('그만두었습니다. 오늘 만들 수 있는 횟수는 줄었을 수 있습니다.')
+  await expect(again).toBeFocused()
+  await expect(stop).toHaveCount(0)
+  await expect(items).toHaveCount(3)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/courses/remake', async (route) => { await held; await route.fulfill({ status: 409, json: { message: '그대로 둡니다.' } }) })
+  await again.click()
+  await stop.focus()
+  release()
+  await expect(said(page)).toHaveText('그대로 둡니다.')
+  await expect(stop).toHaveCount(0)
+  await expect(again).toBeFocused()
+})
+
 test('다시 짜기를 시작하면 펼친 후보를 닫는다', async ({ page }) => {
   await open(page)
   await page.route('**/api/courses/alternatives', (route) => route.fulfill({ json: { places: [found] } }))

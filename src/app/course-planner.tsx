@@ -16,6 +16,8 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
+  const asking = useRef<AbortController>(null)
+  const [stopped, setStopped] = useState(false)
   const formHeading = useRef<HTMLHeadingElement>(null)
 
   // 로그인하러 다녀왔으면 고치던 코스를 다시 편다. 구글에서 뒤로 왔을 때는 주소에 표시가 없다.
@@ -41,15 +43,18 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     busy.current = true
     setPending(true)
     setError('')
+    setStopped(false)
+    const { signal } = (asking.current = new AbortController())
     try {
-      const response = await fetch('/api/courses', { method: 'POST', body: JSON.stringify(request) })
+      const response = await fetch('/api/courses', { method: 'POST', body: JSON.stringify(request), signal })
       const body = await response.json()
       if (response.ok) {
         setMade({ request, course: body })
         window.scrollTo(0, 0)
       } else setError(body.message)
     } catch {
-      setError('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
+      if (signal.aborted) setStopped(true)
+      else setError('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
     } finally {
       busy.current = false
       setPending(false)
@@ -66,7 +71,7 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
       <div hidden={!!made}>
         {/* 되살린 조건은 처음 값이므로 폼을 새로 그린다. */}
-        <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} error={error} account={account} onMake={make} />
+        <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} stopped={stopped} error={error} account={account} onMake={make} onStop={() => asking.current?.abort()} />
       </div>
       {made && <CourseView {...made} account={account} onBack={back} />}
     </>

@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { authClient } from '../../lib/auth-client'
 
 export function DeleteAccount() {
-  const [asking, setAsking] = useState(false)
+  // 묻다가 그만두면(false) 다시 나온 버튼으로 초점이 돌아온다.
+  const [asking, setAsking] = useState<boolean | null>(null)
+  const warning = useId()
   const [said, setSaid] = useState('')
 
   async function remove() {
@@ -19,12 +21,12 @@ export function DeleteAccount() {
     <div className="danger">
       {asking ? (
         <>
-          <p>저장한 코스와 공유 링크, 등록한 팝업도 모두 없어지고 되돌릴 수 없습니다.</p>
-          <button type="button" onClick={remove}>모두 지우고 탈퇴</button>
+          <p id={warning}>저장한 코스와 공유 링크, 등록한 팝업도 모두 없어지고 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby={warning} onClick={remove}>모두 지우고 탈퇴</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
         </>
       ) : (
-        <button type="button" onClick={() => setAsking(true)}>탈퇴</button>
+        <button type="button" autoFocus={asking === false} onClick={() => setAsking(true)}>탈퇴</button>
       )}
       <p role="status">{said}</p>
     </div>

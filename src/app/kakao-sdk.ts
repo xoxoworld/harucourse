@@ -1,9 +1,16 @@
 export type LatLng = { getLat(): number; getLng(): number }
-export type KakaoMap = { setBounds(bounds: object): void; panTo(position: LatLng): void }
+export type KakaoMap = {
+  setBounds(bounds: object): void
+  panTo(position: LatLng): void
+  getProjection(): { containerPointFromCoords(position: LatLng): { x: number; y: number } }
+}
 export type Overlay = { setMap(map: KakaoMap | null): void; setPosition(position: LatLng): void }
 export type KakaoMaps = {
   load(ready: () => void): void
-  event: { addListener(map: KakaoMap, type: 'click', run: (event: { latLng: LatLng }) => void): void }
+  event: {
+    addListener(map: KakaoMap, type: 'click', run: (event: { latLng: LatLng }) => void): void
+    addListener(map: KakaoMap, type: 'zoom_changed', run: () => void): void
+  }
   LatLng: new (lat: number, lng: number) => LatLng
   LatLngBounds: new () => { extend(position: LatLng): void }
   Map: new (el: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap
