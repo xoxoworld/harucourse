@@ -219,6 +219,8 @@ test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날�
   await page.goto(`/courses/${id}`)
   await page.clock.runFor(30_000)
   await expect(now).toContainText('12:00에 시작합니다.')
+  // 오늘 안내가 지도를 아래로 밀어내지 않는다.
+  expect((await page.getByRole('region', { name: '지도' }).boundingBox())!.y).toBeLessThan(300)
   for (const [time, text] of [['12:10', '13:11에 출발, 성수연방까지 걸어서 9분'], ['13:15', '13:20까지 도착'], ['13:30', '14:20에 코스가 끝납니다.'], ['14:20', '오늘 코스가 끝났습니다.']]) {
     await page.clock.setSystemTime(at(time))
     await page.clock.runFor(21_000)

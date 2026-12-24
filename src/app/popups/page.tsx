@@ -17,7 +17,6 @@ async function Popups() {
   const today = dateRange(new Date()).first
   return (
     <>
-      <p><Link href="/popups/new">팝업 등록</Link></p>
       {!popups.length && <p>등록한 팝업이 없습니다.</p>}
       <ul className="popup-list">
         {popups.map(({ id, title, lat, lng, firstDay, lastDay, opens, closes, url }) => (
@@ -31,6 +30,7 @@ async function Popups() {
           </li>
         ))}
       </ul>
+      <Link href="/popups/new" className="make">팝업 등록</Link>
     </>
   )
 }
@@ -41,7 +41,6 @@ export default function PopupsPage() {
       <h1 className="sign">내 팝업</h1>
       <p>등록한 팝업은 내 코스에만 들어갑니다. 코스를 만들 때 취향에서 &quot;팝업&quot;을 고르면 그날 하는 곳을 후보에 넣습니다.</p>
       <Suspense fallback={<p>불러오는 중입니다.</p>}><Popups /></Suspense>
-      <p><Link href="/">코스 만들기</Link></p>
     </main>
   )
 }

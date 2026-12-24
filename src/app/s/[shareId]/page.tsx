@@ -30,9 +30,9 @@ async function Shared({ params }: Pick<Props, 'params'>) {
 
 export default function SharedPage({ params }: Props) {
   return (
-    <main>
+    <main className="wide">
       <Suspense fallback={<p className="loading coming">불러오는 중입니다.</p>}><Shared params={params} /></Suspense>
-      <p><Link href="/">나도 코스 만들기</Link></p>
+      <Link href="/" className="make">나도 코스 만들기</Link>
     </main>
   )
 }

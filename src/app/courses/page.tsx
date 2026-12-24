@@ -37,9 +37,11 @@ export default function CoursesPage() {
   return (
     <main className="page">
       <h1 className="sign">내 코스</h1>
-      <Suspense fallback={<p>불러오는 중입니다.</p>}><Courses /></Suspense>
-      <Link href="/" className="make">코스 만들기</Link>
-      <p><Link href="/popups">내 팝업</Link></p>
+      {/* 버튼도 목록과 함께 나와야 밀려 내려가지 않는다. */}
+      <Suspense fallback={<p>불러오는 중입니다.</p>}>
+        <Courses />
+        <Link href="/" className="make">코스 만들기</Link>
+      </Suspense>
     </main>
   )
 }

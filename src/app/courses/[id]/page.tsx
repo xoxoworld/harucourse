@@ -22,7 +22,7 @@ async function Course({ params }: Pick<PageProps<'/courses/[id]'>, 'params'>) {
 
 export default function CoursePage({ params }: PageProps<'/courses/[id]'>) {
   return (
-    <main>
+    <main className="wide">
       <Suspense fallback={<p className="loading coming">불러오는 중입니다.</p>}><Course params={params} /></Suspense>
       <p><Link href="/courses">내 코스 목록</Link></p>
     </main>

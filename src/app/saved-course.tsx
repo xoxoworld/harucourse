@@ -27,11 +27,11 @@ export function SavedCourse({ course, now, children }: { course: Omit<SavedView,
     <article className="course">
       <CourseHead areaId={areaId} date={date} start={start} end={end} />
       <Today date={date} stops={shown.stops} now={now} />
-      <p className="notice">{savedText(updatedAt)}</p>
       <div className="course-body">
         <CourseMap stops={stops} routes={routes} selected={selected} onSelect={go} />
         <div className="plan">
           <p className="open">{openText(shown.stops)}</p>
+          <p className="hint">{savedText(updatedAt)}</p>
           <ol ref={list} className="stops" aria-label="일정">
             {shown.stops.map((stop, i) => (
               <StopItem key={stop.placeId} stop={stop} previous={shown.stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} onSelect={() => go(i)} />

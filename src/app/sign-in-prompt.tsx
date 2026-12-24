@@ -12,7 +12,7 @@ export function SignInPrompt({ children }: { children: ReactNode }) {
   return (
     <>
       <p>{children}</p>
-      <button type="button" onClick={() => signIn(pathname)}>구글로 로그인</button>
+      <button type="button" className="make" onClick={() => signIn(pathname)}>구글로 로그인</button>
       <p>만 14세 이상만 로그인할 수 있습니다. 로그인하면 <Link href="/terms">이용약관</Link>에 동의한 것으로 봅니다.</p>
       <p role="status">{said}</p>
     </>
