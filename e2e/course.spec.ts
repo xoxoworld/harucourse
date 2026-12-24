@@ -260,6 +260,34 @@ test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 �
   await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('핀을 누르면 목록이 부드럽게 움직이고, 동작 줄이기를 켜면 바로 옮긴다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  for (const [reducedMotion, smooth] of [['no-preference', true], ['reduce', false]] as const) {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/')
+    await makeButton(page).click()
+    await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeFocused()
+    await page.evaluate(() => {
+      const seen = new Set<number>()
+      Object.assign(window, { seen })
+      window.addEventListener('scroll', () => seen.add(scrollY))
+    })
+    await page.getByRole('region', { name: '지도' }).getByRole('button', { name: '3번' }).click()
+    await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem').nth(2)).toBeInViewport({ ratio: 0.9 })
+    const steps = await page.evaluate(() => (window as unknown as { seen: Set<number> }).seen.size)
+    if (smooth) expect(steps).toBeGreaterThan(2)
+    else expect(steps).toBe(1)
+  }
+})
+
+test('첫 화면에서 AI가 짠다고 알리고, 바닥글 링크는 누르기 쉽다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.lead')).toContainText('AI가')
+  expect((await page.getByRole('link', { name: '개인정보 안내' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+})
+
 test('시작 시각에 맞춰 만들 수 있는 끝 시각만 나온다', async ({ page }) => {
   await page.goto('/')
   const [start, end] = [page.getByLabel('시작하는 시각'), page.getByLabel('끝나는 시각')]

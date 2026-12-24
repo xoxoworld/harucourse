@@ -54,7 +54,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
   return (
     <form className="form" onSubmit={submit}>
       <h1 ref={headingRef} tabIndex={-1} className="sign">하루코스</h1>
-      <p className="lead">어느 역에서 하루를 보낼까요? 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
+      <p className="lead">어느 역에서 하루를 보낼까요? AI가 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
       <AreaPicker area={area} onChange={setArea} />
       <p className="hint" role="status">

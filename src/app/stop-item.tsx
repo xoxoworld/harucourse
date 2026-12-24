@@ -5,6 +5,12 @@ import type { PlannedStop } from '../server/plan-course'
 
 type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
 
+/** 지도에서 고른 장소까지 목록을 민다. 동작 줄이기를 켰으면 바로 옮긴다. */
+export function showStop(item: HTMLLIElement | null | undefined) {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  item?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+}
+
 export function StopItem({ ref, stop, previous, number, last, selected, pinned, onSelect, children }: Props) {
   const reason = reasonText(stop, { first: number === 1, last })
   return (

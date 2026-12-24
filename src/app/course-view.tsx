@@ -11,7 +11,7 @@ import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
-import { StopItem } from './stop-item'
+import { showStop, StopItem } from './stop-item'
 import { useGoogleSignIn } from './use-google-sign-in'
 
 const DROPPED: Partial<Record<Problem['reason'], string>> = {
@@ -213,7 +213,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
             selected={selected}
             onSelect={(index) => {
               setSelected(index)
-              items.current[index]?.scrollIntoView({ block: 'nearest' })
+              showStop(items.current[index])
             }}
           />
           <div className="plan">

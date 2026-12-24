@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { clock, courseTitle, dayText, savedText } from '../lib/course-text'
 import type { SavedView } from '../server/saved-courses'
 import { CourseMap } from './course-map'
-import { StopItem } from './stop-item'
+import { showStop, StopItem } from './stop-item'
 
 /** 저장한 때의 코스를 그대로 보여 준다. 다시 계산하지 않는다. */
 export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id' | 'shareId'>; children?: ReactNode }) {
@@ -19,7 +19,7 @@ export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id'
       </header>
       <p className="notice">{savedText(updatedAt)}</p>
       <div className="course-body">
-        <CourseMap stops={stops} selected={selected} onSelect={(index) => { setSelected(index); items.current[index]?.scrollIntoView({ block: 'nearest' }) }} />
+        <CourseMap stops={stops} selected={selected} onSelect={(index) => { setSelected(index); showStop(items.current[index]) }} />
         <div className="plan">
           <ol className="stops" aria-label="일정">
             {stops.map((stop, i) => (
