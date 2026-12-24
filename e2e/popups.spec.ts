@@ -45,7 +45,7 @@ test('로그인해야 팝업을 고르고 등록할 수 있다', async ({ page }
   await expect(page.getByRole('list', { name: '일정' })).toBeVisible()
   expect(sent!.tastes).toEqual(['food', 'cafe', 'popup'])
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
-  await page.getByRole('link', { name: '내 팝업 관리' }).click()
+  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: '내 팝업' }).click()
   await expect(main(page)).toContainText('등록한 팝업이 없습니다.')
   await page.goto('/courses')
   await expect(main(page).getByRole('link', { name: '내 팝업' })).toHaveAttribute('href', '/popups')

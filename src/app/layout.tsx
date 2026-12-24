@@ -6,6 +6,7 @@ import { Suspense } from 'react'
 import { getAuth, getUser } from '../server/auth'
 import { CONTACT_URL } from '../lib/site'
 import { AccountMenu } from './account-menu'
+import { HomeLink, MainMenu } from './main-menu'
 import './globals.css'
 
 // 한글 글꼴은 조각이 많아 미리 불러오지 않는다.
@@ -33,7 +34,12 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className={`${sign.variable} ${text.variable}`}>
       <body>
-        <nav className="account" aria-label="계정"><Suspense><Account /></Suspense></nav>
+        <header className="bar">
+          <HomeLink className="logo">하루코스</HomeLink>
+          {/* 주소를 읽어야 지금 화면을 표시할 수 있다. */}
+          <Suspense><MainMenu /></Suspense>
+          <nav className="account" aria-label="계정"><Suspense><Account /></Suspense></nav>
+        </header>
         {children}
         <footer className="footer">
           <p>장소 정보: 한국관광공사 TourAPI</p>

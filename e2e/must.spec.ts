@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { course } from './course-fixture'
+import { course, openMore } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 const place = (id: string, title: string, taste = 'cafe') => ({ id, title, taste, address: `서울 성동구 ${id}길` })
@@ -27,6 +27,7 @@ test('이름으로 찾아 넣으면 그 번호를 보내고, 나온 코스에서
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   expect(lists()).toBe(0)
+  await openMore(page)
   await search(page).fill('어')
   await expect(found(page)).toHaveCount(0)
   await search(page).fill('어니언')
@@ -70,6 +71,7 @@ test('넣지 않으면 보내는 것이 지금과 같다', async ({ page }) => {
 test('키보드로 세 곳까지 넣고 빼며, 동네를 바꾸면 비우고 알린다', async ({ page }) => {
   const { sent } = await setUp(page)
   await page.goto('/')
+  await openMore(page)
   await search(page).focus()
   for (const title of ['성수연방', '제주국수', '어니언 성수']) {
     await page.keyboard.type(title)
@@ -94,6 +96,7 @@ test('목록을 못 받으면 다시 받을 수 있고, 거절한 이유를 보�
   await setUp(page)
   await page.route('**/api/places/*', (route) => route.fulfill({ status: 503, json: { message: '' } }), { times: 1 })
   await page.goto('/')
+  await openMore(page)
   await search(page).focus()
   await expect(box(page).getByRole('status')).toHaveText('장소 목록을 받지 못했습니다.')
   await page.keyboard.type('제주') // 글자마다 다시 받지 않는다
@@ -113,6 +116,7 @@ test('화면이 준비되기 전에 쓴 글자로 찾고, 로그인하고 돌아
   const held = new Promise<void>((resolve) => { release = resolve })
   await page.route('**/_next/static/**/*.js*', async (route) => { await held; await route.continue() })
   await page.goto('/', { waitUntil: 'commit' })
+  await openMore(page)
   await search(page).fill('어니언')
   release()
   await expect(found(page)).toHaveCount(2)

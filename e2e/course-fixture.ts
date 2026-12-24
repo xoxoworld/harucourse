@@ -28,3 +28,7 @@ export async function open(page: Page, made: CourseResult = course) {
   return items
 }
 export const said = (page: Page) => page.locator('.said')
+
+export const openMore = (page: Page) => page.getByText('더 자세히').click()
+export const otherDay = (page: Page) => page.getByRole('radio', { name: '다른 날' }).check()
+export const openLogin = (page: Page) => page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그인', exact: true }).click()

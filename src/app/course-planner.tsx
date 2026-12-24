@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { keepDraft, openCourse, takeDraft, type Draft } from '../lib/course-draft'
 import type { CourseRequest } from '../lib/course-request'
+import { HOME_AGAIN } from '../lib/go-home'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
 import { CourseView, type Resumed } from './course-view'
@@ -76,6 +77,12 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     flushSync(() => setMade(null))
     formHeading.current?.focus()
   }
+
+  useEffect(() => {
+    if (!made) return
+    window.addEventListener(HOME_AGAIN, back)
+    return () => window.removeEventListener(HOME_AGAIN, back)
+  }, [made])
 
   return (
     <>

@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
     },
   ],
   cacheComponents: true,
+  // 개발할 때 왼쪽 아래에 뜨는 표시가 메뉴의 "만들기"를 가린다.
+  devIndicators: false,
   partialPrefetching: true,
 };
 

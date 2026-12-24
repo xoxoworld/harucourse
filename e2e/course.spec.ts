@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clock } from '../src/lib/course-text'
 import type { CourseResult } from '../src/server/make-course'
+import { openMore, otherDay } from './course-fixture'
 import { FAKE_SDK, fakeMap } from './fake-map'
 
 const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
@@ -27,6 +28,7 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   await page.getByRole('radio', { name: '도심' }).check()
   await page.getByRole('radio', { name: '안국' }).check()
   await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await openMore(page)
   await page.getByLabel('바라는 점').fill('조용한 곳')
   await makeButton(page).click()
 
@@ -126,19 +128,21 @@ test('내용을 기다리는 동안 바닥글은 화면 밖에 있어 밀리지 
   await page.close()
 })
 
-test('노선은 세 역마다 꺾여 이어진다', async ({ page }) => {
+test('노선은 네 역마다 꺾여 이어진다', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('radio', { name: '도심' }).check()
   const at = await page.locator('.station').evaluateAll((all) => all.map((el) => { const { x, y } = el.getBoundingClientRect(); return [Math.round(x), Math.round(y)] }))
-  expect([at[3][0], at[4][0], at[5][0], at[6][0]]).toEqual([at[2][0], at[1][0], at[0][0], at[0][0]])
-  expect(at[3][1]).toBe(at[5][1])
+  expect(at).toHaveLength(7)
+  expect([at[4][0], at[5][0], at[6][0]]).toEqual([at[3][0], at[2][0], at[1][0]])
+  expect(at[4][1]).toBe(at[6][1])
+  expect(at[0][1]).toBe(at[3][1])
   // 꺾인 선의 아래 끝이 다음 줄의 선과 맞는다.
-  const ends = await page.locator('.station').evaluateAll(([, , third, fourth]) => {
+  const ends = await page.locator('.station').evaluateAll(([, , , fourth, fifth]) => {
     const line = (el: Element, pseudo: string) => { const { top, height } = getComputedStyle(el, pseudo); return el.getBoundingClientRect().top + parseFloat(top) + parseFloat(height) }
-    return [line(third, '::after'), line(fourth, '::before')].map(Math.round)
+    return [line(fourth, '::after'), line(fifth, '::before')].map(Math.round)
   })
   expect(ends[0]).toBe(ends[1])
-  expect(at[6][1]).toBeGreaterThan(at[5][1])
+  expect(at[4][1]).toBeGreaterThan(at[3][1])
 })
 
 test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
@@ -498,6 +502,8 @@ test('만들기 버튼은 첫 화면부터 보이고, 초점이 간 칸을 가�
   await page.waitForLoadState('networkidle')
   const inView = (name: string) => expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
   await inView('코스 만들기')
+  await otherDay(page)
+  await openMore(page)
   await page.getByRole('radio', { name: '성수' }).focus()
   for (const label of ['날짜', '시작하는 시각', '끝나는 시각', '장소 이름', '바라는 점']) {
     const field = page.getByLabel(label)
@@ -563,7 +569,8 @@ test('오늘을 고르면 지난 시각이 빠지고, 너무 늦었으면 다른
   await page.goto('/')
   const date = page.getByLabel('날짜')
   const today = (await date.getAttribute('min'))!
-  const tomorrow = await date.inputValue()
+  const later = await date.inputValue()
+  await otherDay(page)
   const start = page.getByLabel('시작하는 시각')
   const late = page.getByText('오늘은 남은 시간이 모자랍니다. 다른 날을 골라 주세요.')
   await page.clock.setFixedTime(`${today}T15:10:00+09:00`)
@@ -571,7 +578,7 @@ test('오늘을 고르면 지난 시각이 빠지고, 너무 늦었으면 다른
   await expect(start.locator('option').first()).toHaveText('15:30')
   await expect(start).toHaveValue(String(15.5 * 60))
   await expect(late).toHaveCount(0)
-  await date.fill(tomorrow)
+  await date.fill(later)
   await expect(start.locator('option').first()).toHaveText('10:00')
   await expect(start).toHaveValue(String(12 * 60)) // 고른 시각이 돌아온다
   await expect(page.getByLabel('끝나는 시각')).toHaveValue(String(19 * 60))
@@ -581,13 +588,13 @@ test('오늘을 고르면 지난 시각이 빠지고, 너무 늦었으면 다른
   const alert = page.locator('form').getByRole('alert')
   await expect(alert).toContainText('이미 지난 시각이라')
   await expect(start).toHaveValue(String(16.5 * 60))
-  await date.fill(tomorrow)
+  await date.fill(later)
   await page.clock.setFixedTime(`${today}T21:10:00+09:00`)
   await date.fill(today)
   await expect(late).toBeVisible()
   await makeButton(page).click()
   await expect(alert).toHaveText('오늘은 남은 시간이 모자랍니다. 다른 날을 골라 주세요.')
-  await date.fill(tomorrow)
+  await date.fill(later)
   await expect(late).toHaveCount(0)
 })
 
@@ -640,6 +647,7 @@ test('화면이 준비되기 전에 만들기를 눌러도 고른 것이 남고,
   await page.getByLabel('시작하는 시각').selectOption('14:00')
   await page.getByLabel('끝나는 시각').selectOption('20:00')
   await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await openMore(page)
   await page.getByLabel('바라는 점').fill('조용한 곳')
   await page.getByLabel('바라는 점').press('Enter')
   await makeButton(page).click({ force: true })
@@ -659,8 +667,9 @@ test('예시 코스는 고른 동네로 바로 보여 주고, 돌아오면 고�
   })
   await page.goto('/')
   await page.getByRole('radio', { name: '건대' }).check()
+  await openMore(page)
   await page.getByLabel('바라는 점').fill('조용한 곳')
-  await page.getByRole('button', { name: '건대 예시 코스 보기' }).click()
+  await page.getByRole('button', { name: '예시 보기' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '건대 하루코스' })).toBeFocused()
   await expect(page.getByText('AI 없이 미리 골라 둔 곳으로 짠 예시 코스를 보여 드립니다.')).toBeVisible()
   expect(asked).toMatchObject({ areaId: 'konkuk', note: '' })
@@ -672,9 +681,9 @@ test('예시 코스는 고른 동네로 바로 보여 주고, 돌아오면 고�
 test('예시 코스를 받지 못하면 이유를 알리고 다시 누를 수 있다', async ({ page }) => {
   await page.route('**/api/courses/sample', (route) => route.fulfill({ status: 503, json: { message: '지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.' } }))
   await page.goto('/')
-  await page.getByRole('button', { name: '성수 예시 코스 보기' }).click()
+  await page.getByRole('button', { name: '예시 보기' }).click()
   await expect(page.getByText('지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.')).toBeVisible()
-  await expect(page.getByRole('button', { name: '성수 예시 코스 보기' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '예시 보기' })).toBeEnabled()
 })
 
 test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를 수 있다. 내 팝업에는 없다', async ({ page }) => {

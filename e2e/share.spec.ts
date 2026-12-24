@@ -240,8 +240,7 @@ test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날�
 test('방금 만든 오늘 코스에도 지금 할 일이 있다', async ({ page }) => {
   await page.clock.install({ time: new Date(`${new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)}T09:00:00+09:00`) })
   await page.goto('/')
-  const date = page.getByLabel('날짜')
-  await date.fill((await date.getAttribute('min'))!)
+  await page.getByRole('radio', { name: '오늘' }).check()
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.getByRole('button', { name: '코스 만들기' }).click()
