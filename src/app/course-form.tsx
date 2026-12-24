@@ -8,6 +8,7 @@ import { clock } from '../lib/course-text'
 import { AreaPicker } from './area-picker'
 import { MustPicker } from './must-picker'
 import type { Account } from './save-course'
+import { useReady } from './use-ready'
 import { STOPPED, Waiting } from './waiting'
 
 const LAST_START = LAST_END - MIN_LENGTH
@@ -44,6 +45,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
   const [refused, setRefused] = useState('')
   const [must, setMust] = useState(initial?.must ?? [])
   const [emptied, setEmptied] = useState(false)
+  const ready = useReady()
   const form = useRef<HTMLFormElement>(null)
   const makeButton = useRef<HTMLButtonElement>(null)
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
@@ -138,7 +140,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
 
       <div className="submit">
         <p role="alert" className="error">{refused || error}</p>
-        <button ref={makeButton} type="submit" className="make" aria-disabled={pending}>코스 만들기</button>
+        <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={pending}>코스 만들기</button>
         <p role="status" className="hint">
           {pending && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
           {stopped && STOPPED}

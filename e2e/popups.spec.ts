@@ -69,6 +69,7 @@ test('지도에서 위치를 골라 등록하고, 이어서 하나 더 등록한
   await expect(page.getByRole('button', { name: '등록', exact: true })).toHaveCSS('background-color', 'rgb(23, 35, 63)')
   const tops = await page.locator('.moves button').evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top))
   expect(new Set(tops).size).toBe(1)
+  await expect(page.getByRole('button', { name: '등록', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '등록', exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
 
   await expect(page).toHaveURL('/popups')
@@ -111,6 +112,22 @@ test('위치를 고르지 않으면 보내지 않고, 서버가 거절하면 쓴
   await expect(main(page).getByRole('alert')).toHaveText('연결을 확인하고 다시 눌러 주세요.')
 })
 
+test('화면이 준비되기 전에 등록을 눌러도 쓴 것이 남는다', async ({ page }) => {
+  await owner(page)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/_next/static/**/*.js*', async (route) => { await held; await route.continue() })
+  await page.goto('/popups/new', { waitUntil: 'commit' })
+  await page.getByLabel('이름').fill('향수 팝업')
+  await page.getByLabel('끝나는 날').fill('2099-12-28')
+  await page.getByRole('button', { name: '등록' }).click({ force: true })
+  release()
+  await page.getByRole('button', { name: '등록' }).click()
+  await expect(main(page).getByRole('alert')).not.toBeEmpty()
+  await expect(page.getByLabel('이름')).toHaveValue('향수 팝업')
+  expect(new URL(page.url()).search).toBe('')
+})
+
 test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page }) => {
   await owner(page)
   await page.unrouteAll()
@@ -128,6 +145,7 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
     await page.getByRole('button', { name }).press('Enter')
     await expect(where(page)).toHaveText(text)
   }
+  await expect(page.getByRole('button', { name: '등록', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: '등록', exact: true }).press('Enter')
   await expect(items(page)).toContainText('종로3가역에서 북동쪽으로 약 110m')
   await expect(items(page)).toContainText('영업시간 미확인')

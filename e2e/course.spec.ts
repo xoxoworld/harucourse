@@ -165,6 +165,7 @@ test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async 
   const held = new Promise<void>((resolve) => { release = resolve })
   await page.route('**/api/courses', async (route) => { count += 1; await held; await route.fulfill({ json: course }) })
   await page.goto('/')
+  await expect(makeButton(page)).toBeEnabled()
   await makeButton(page).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
   await expect(page.getByRole('main').getByRole('status').filter({ hasText: '만들고' })).toContainText('만들고 있습니다')
   await page.getByLabel('바라는 점').press('Enter')
@@ -192,6 +193,7 @@ test('키보드만으로 만들 수 있다', async ({ page }) => {
   await expect(page.getByRole('radio', { name: '종로' })).toBeChecked()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('radio', { name: '종로' })).toBeFocused()
+  await expect(makeButton(page)).toBeEnabled()
   for (let i = 0; i < 20 && !(await makeButton(page).evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
@@ -462,7 +464,7 @@ test('어두운 화면에서도 글자가 읽히고, 지도 위의 핀은 밝은
   await expect(page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1번' })).toHaveCSS('background-color', 'rgb(255, 255, 255)')
 })
 
-test('화면이 준비되기 전에 바꾼 동네와 시각으로 만든다', async ({ page }) => {
+test('화면이 준비되기 전에 만들기를 눌러도 고른 것이 남고, 그대로 만든다', async ({ page }) => {
   await fakeMap(page)
   let sent: Record<string, unknown> = {}
   await page.route('**/api/courses', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: course }) })
@@ -473,9 +475,13 @@ test('화면이 준비되기 전에 바꾼 동네와 시각으로 만든다', as
   await page.getByRole('radio', { name: '건대' }).check()
   await page.getByLabel('시작하는 시각').selectOption('14:00')
   await page.getByLabel('끝나는 시각').selectOption('20:00')
+  await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await page.getByLabel('바라는 점').fill('조용한 곳')
+  await page.getByLabel('바라는 점').press('Enter')
+  await makeButton(page).click({ force: true })
   release()
-  await expect.poll(() => makeButton(page).evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true)
   await makeButton(page).click()
   await expect(page.getByRole('heading', { name: '건대 하루코스' })).toBeFocused()
-  expect(sent).toMatchObject({ start: 14 * 60, end: 20 * 60 })
+  expect(new URL(page.url()).search).toBe('')
+  expect(sent).toMatchObject({ start: 14 * 60, end: 20 * 60, tastes: ['shopping', 'food', 'cafe'], note: '조용한 곳' })
 })
