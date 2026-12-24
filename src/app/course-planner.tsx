@@ -8,6 +8,7 @@ import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
 import { CourseView, type Resumed } from './course-view'
 import type { Account } from './save-course'
+import { Story } from './story'
 
 export function CoursePlanner({ first, last, account }: { first: string; last: string; account: Promise<Account> }) {
   const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: Resumed } | null>(null)
@@ -69,9 +70,10 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
   return (
     <>
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
-      <div hidden={!!made}>
+      <div id="make" hidden={!!made}>
         {/* 되살린 조건은 처음 값이므로 폼을 새로 그린다. */}
         <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} stopped={stopped} error={error} account={account} onMake={make} onStop={() => asking.current?.abort()} />
+        <Story />
       </div>
       {made && <CourseView {...made} account={account} onBack={back} />}
     </>

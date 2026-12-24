@@ -2,6 +2,8 @@ export type LatLng = { getLat(): number; getLng(): number }
 export type KakaoMap = {
   setBounds(bounds: object): void
   panTo(position: LatLng): void
+  setCenter(position: LatLng): void
+  relayout(): void
   getProjection(): { containerPointFromCoords(position: LatLng): { x: number; y: number } }
 }
 export type Overlay = { setMap(map: KakaoMap | null): void; setPosition(position: LatLng): void }

@@ -146,6 +146,36 @@ test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
   await expect(map.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('일정을 내리면 지나는 장소가 차례로 골라지고, 핀으로 고르면 다른 곳을 거치지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  const chosen = () => list.locator('.node').evaluateAll((all) => all.findIndex((el) => el.getAttribute('aria-pressed') === 'true') + 1)
+  await expect(list).toBeVisible()
+  const seen = [await chosen()]
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+  for (let y = 0; y <= end; y += 20) {
+    await page.evaluate((to) => new Promise((done) => { scrollTo(0, to); requestAnimationFrame(() => requestAnimationFrame(done)) }), y)
+    const now = await chosen()
+    if (now !== seen.at(-1)) seen.push(now)
+  }
+  expect(seen).toEqual([0, 1, 2, 3])
+  // 스크롤로 고른 곳은 화면 낭독기에 알리지 않는다.
+  await expect(page.getByRole('region', { name: '지도' }).getByRole('status')).toHaveText('')
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect.poll(chosen).toBe(0)
+  await list.evaluate((el) => {
+    const passed: number[] = []
+    Object.assign(window, { passed })
+    new MutationObserver(() => passed.push([...el.querySelectorAll('.node')].findIndex((node) => node.getAttribute('aria-pressed') === 'true') + 1)).observe(el, { subtree: true, attributeFilter: ['aria-pressed'] })
+  })
+  await page.getByRole('region', { name: '지도' }).getByRole('button', { name: '3번' }).click()
+  await expect(list.getByRole('listitem').nth(2)).toBeInViewport({ ratio: 0.9 })
+  expect(await page.evaluate(() => [...new Set((window as unknown as { passed: number[] }).passed)])).toEqual([3])
+})
+
 test('지도가 늦게 떠도 먼저 고른 번호가 강조된다', async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })

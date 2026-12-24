@@ -7,7 +7,7 @@ export const FAKE_SDK = `
     event: { addListener: (map, type, run) => map.el.addEventListener(type, () => run(type === 'click' ? { latLng: new LatLng(window.fakePoint.lat, window.fakePoint.lng) } : undefined)) },
     load: (ready) => ready(), LatLng,
     LatLngBounds: class { extend() {} },
-    Map: class { constructor(el) { this.el = el } setBounds() {} panTo() {} relayout() {} getProjection() { const scale = window.fakeScale ?? 100000; return { containerPointFromCoords: ({ lat, lng }) => ({ x: lng * scale, y: lat * scale }) } } },
+    Map: class { constructor(el) { this.el = el } setBounds() {} panTo() {} setCenter() {} relayout() {} getProjection() { const scale = window.fakeScale ?? 100000; return { containerPointFromCoords: ({ lat, lng }) => ({ x: lng * scale, y: lat * scale }) } } },
     Polyline: class { setMap() {} },
     CustomOverlay: class { constructor({ content, map }) { this.content = content; map?.el.append(content) } setPosition() {} setMap(map) { map ? map.el.append(this.content) : this.content.remove() } },
   } }`
