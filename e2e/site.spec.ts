@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { SITE_URL } from '../src/lib/site'
+import { PRIVACY_EMAIL, SITE_URL } from '../src/lib/site'
 import { open } from './course-fixture'
 
 test('없는 주소는 404로 알리고 코스 만들기로 보낸다', async ({ page }) => {
@@ -15,8 +15,11 @@ test('바닥글에서 약관과 개인정보 안내를 열고, 문의는 GitHub 
   await expect(footer.getByRole('link', { name: '문의' })).toHaveAttribute('href', 'https://github.com/xoxoworld/harucourse/issues')
   await footer.getByRole('link', { name: '이용약관' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '이용약관' })).toBeVisible()
+  const mail = page.getByRole('main').getByRole('link', { name: PRIVACY_EMAIL })
+  await expect(mail).toHaveAttribute('href', `mailto:${PRIVACY_EMAIL}`)
   await footer.getByRole('link', { name: '개인정보 안내' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '개인정보 안내' })).toBeVisible()
+  await expect(mail).toHaveAttribute('href', `mailto:${PRIVACY_EMAIL}`)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
 })
 
