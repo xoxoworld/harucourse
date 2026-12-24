@@ -211,6 +211,12 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   await areas.getByRole('radio', { name: '상봉' }).check()
   await expect(page.locator('form').getByRole('status').filter({ hasText: '대중교통으로' })).toBeVisible()
 
+  for (const [region, first] of [['서북', '홍대'], ['동북', '성북']]) {
+    await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: region }).check()
+    await expect(areas.getByRole('radio')).toHaveCount(4)
+    await expect(areas.getByRole('radio', { name: first })).toBeChecked()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  }
   await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '도심' }).check()
   await expect(areas.getByRole('radio')).toHaveCount(7)
   await expect(areas.getByRole('radio', { name: '성수' })).toHaveCount(0)

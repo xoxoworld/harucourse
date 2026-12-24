@@ -16,8 +16,8 @@ test('겹치는 동네에서는 가까운 역의 동네로 본다', () => {
 })
 
 test('동네마다 다른 반경을 쓴다', () => {
-  expect(areaAt(north('sangbong', 2900))?.id).toBe('sangbong')
-  expect(areaAt(north('sangbong', 3100))).toBeUndefined()
+  expect(areaAt(north('bulgwang', 2900))?.id).toBe('bulgwang')
+  expect(areaAt(north('bulgwang', 3100))).toBeUndefined()
   expect(areaAt(north('hongdae', 990))?.id).toBe('hongdae')
   expect(areaAt(north('hongdae', 1010))).toBeUndefined()
 })
