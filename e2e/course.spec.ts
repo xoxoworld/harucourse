@@ -67,6 +67,38 @@ test('장소는 접혀 있고, 주의와 고정은 접혀 있어도 보인다', 
   await expect(item.getByText('고정함')).toBeVisible()
 })
 
+test('펼치면 사진과 출처가 보이고, 없거나 안 열리면 자리를 비우지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  const photo = (name: string) => ({ url: `https://tong.visitkorea.or.kr/${name}.jpg`, license: 'Type3' })
+  const stops = [{ ...course.stops[0], photo: photo('tall') }, { ...course.stops[1], photo: photo('gone') }, course.stops[2]]
+  const asked: string[] = []
+  await page.route('https://tong.visitkorea.or.kr/**', (route) => {
+    asked.push(route.request().url())
+    if (route.request().url().includes('gone')) return route.fulfill({ status: 404 })
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"/>' })
+  })
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops } }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await page.waitForLoadState('networkidle')
+  expect(asked).toEqual([])
+  for (const i of [0, 1, 2]) await items.nth(i).locator('summary').click()
+  const image = items.nth(0).getByRole('img', { name: '제주국수 사진' })
+  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalHeight)).toBe(900)
+  await expect(items.nth(0)).toContainText('사진: 한국관광공사, 공공누리 3유형')
+  // 세로로 긴 사진도 자르지 않는다.
+  await expect(image).toHaveCSS('object-fit', 'contain')
+  const box = (await image.boundingBox())!
+  expect(box.height).toBeLessThanOrEqual(256)
+  const text = (await items.nth(0).locator('.address').boundingBox())!
+  expect([box.x, box.width]).toEqual([text.x, text.width])
+  await expect(items.nth(1).locator('figure')).toHaveCount(0)
+  await expect(items.nth(2).locator('figure')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 없어도 일정이 보인다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await fakeMap(page)

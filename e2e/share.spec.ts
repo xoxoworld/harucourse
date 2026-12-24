@@ -74,14 +74,62 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   await guest.context().close()
 })
 
+test('휴대폰의 공유 창으로 보내고, 닫거나 안 열려도 주소는 남는다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.addInitScript(() => {
+    const sent: ShareData[] = []
+    const answers = ['', 'AbortError', 'InvalidStateError', 'NotAllowedError']
+    Object.assign(window, { sent })
+    Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
+      const name = answers[sent.push(data) - 1]
+      if (name) throw new DOMException('', name)
+    } })
+  })
+  await page.goto(`/courses/${id}`)
+  await page.getByRole('button', { name: '공유 링크 만들기' }).click()
+  const url = await page.getByRole('textbox', { name: '공유 주소' }).inputValue()
+  const send = page.getByRole('button', { name: '보내기' })
+  const sentLinks = () => page.evaluate(() => (window as unknown as { sent: ShareData[] }).sent)
+  await send.click()
+  expect(await sentLinks()).toEqual([{ title: '성수 하루코스', url }])
+  for (const times of [2, 3]) {
+    await send.click()
+    await expect.poll(async () => (await sentLinks()).length).toBe(times)
+    await expect(page.locator('.said')).toBeEmpty()
+  }
+  await send.click()
+  await expect(page.locator('.said')).toHaveText('공유 창을 열지 못했습니다. 주소를 복사해 보내 주세요.')
+  await expect(page.getByRole('button', { name: '복사' })).toBeVisible()
+  expect(await fits(page)).toBe(true)
+})
+
+test('공유 화면이 준비되기 전에 사진이 실패해도 깨진 자리가 남지 않는다', async ({ page }) => {
+  const [id] = await owner(page)
+  const photo = { url: 'https://tong.visitkorea.or.kr/gone.jpg', license: 'Type3' }
+  const shareId = crypto.randomUUID()
+  await db.savedCourse.update({ where: { id }, data: { shareId, stops: [{ ...course.stops[0], photo }, course.stops[1]] } })
+  await page.route(photo.url, (route) => route.fulfill({ status: 404 }))
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/_next/static/**/*.js*', async (route) => { await held; await route.continue() })
+  await page.goto(`/s/${shareId}`, { waitUntil: 'commit' })
+  const failed = page.waitForResponse(photo.url)
+  await page.locator('summary').first().click()
+  await failed
+  await expect(page.locator('figure')).toHaveCount(1)
+  release()
+  await expect(page.locator('figure')).toHaveCount(0)
+})
+
 test('복사가 막혀도 주소를 고를 수 있고, 지도가 없어도 일정이 보인다', async ({ page }) => {
   const [id] = await owner(page)
   await page.unrouteAll()
   await page.route('**/dapi.kakao.com/**', (route) => route.abort())
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }) })
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); Object.defineProperty(navigator, 'share', { value: undefined }) })
   await page.goto(`/courses/${id}`)
   await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
   await page.getByRole('button', { name: '공유 링크 만들기' }).click()
+  await expect(page.getByRole('button', { name: '보내기' })).toHaveCount(0)
   await page.getByRole('button', { name: '복사' }).click()
   await expect(page.locator('.said')).toHaveText('복사하지 못했습니다. 선택된 주소를 직접 복사해 주세요.')
   expect(await page.evaluate(() => getSelection()!.toString())).toContain('/s/')

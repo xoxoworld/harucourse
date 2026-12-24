@@ -20,6 +20,15 @@ const save = (contentId: string, extra: object = {}) =>
 const ids = async (change: Partial<CourseRequest> = {}) =>
   (await findCandidates({ ...request, ...change })).map((place) => place.id).sort()
 
+test('사진은 이용 조건을 알 때만 준다', async () => {
+  const imageUrl = 'https://tong.visitkorea.or.kr/a.jpg'
+  await save('a', { imageUrl, imageLicense: 'Type3' })
+  await save('b', { imageUrl })
+  await save('c')
+  const photos = Object.fromEntries((await findCandidates(request)).map(({ id, photo }) => [id, photo]))
+  expect(photos).toEqual({ a: { url: imageUrl, license: 'Type3' }, b: undefined, c: undefined })
+})
+
 test('취향을 분류로 나누고 고른 것만 준다', async () => {
   await save('food')
   await save('cafe', { categoryCode: 'FD050100' })

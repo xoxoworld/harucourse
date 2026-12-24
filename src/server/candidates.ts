@@ -7,7 +7,8 @@ import { straightKm } from '../lib/travel'
 import type { Place, Popup } from '../generated/prisma/client'
 import { db } from './db'
 
-export type Candidate = CoursePlace & { taste: Taste; address: string; until?: string }
+export type Photo = { url: string; license: string }
+export type Candidate = CoursePlace & { taste: Taste; address: string; until?: string; photo?: Photo }
 
 const PER_TASTE = 20
 /** 넓은 동네에서 한 취향이 이보다 적을 때만 이웃 동네의 장소로 메운다. */
@@ -32,6 +33,7 @@ function toCandidate(place: Place): Candidate {
     taste: tasteOf(place),
     hoursText: fresh ? place.hoursText : null,
     restText: fresh ? place.restText : null,
+    photo: place.imageUrl && place.imageLicense ? { url: place.imageUrl, license: place.imageLicense } : undefined,
   }
 }
 
