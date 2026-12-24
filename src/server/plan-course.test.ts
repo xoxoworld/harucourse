@@ -50,7 +50,7 @@ test('두 시간 넘게 남으면 다시 묻지 않고 가까운 곳으로 채�
   const { stops, dropped } = await planCourse({ ...request, end: 1010 }, pool, ask)
   expect(ask).toHaveBeenCalledTimes(1)
   expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'near'])
-  expect(stops[2]).toMatchObject({ start: 844, end: 904, hours: 'open', reason: '남는 시간에 들르기 좋은 가까운 곳' })
+  expect(stops[2]).toMatchObject({ start: 845, end: 905, hours: 'open', reason: '남는 시간에 들르기 좋은 가까운 곳' })
   expect(dropped).toEqual([])
 })
 
@@ -236,4 +236,17 @@ test('AI가 후보에 없는 번호를 골라도 끼울 명소로 읽지 않는�
   const pool = [at('a', 'food'), at('b', 'cafe'), at('c', 'cafe')]
   const { stops } = await plan(pool, [at('m', 'culture')], [pick(1), pick(4), pick(2)])
   expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'c'])
+})
+
+test('먼 곳은 대중교통으로 간다고 알려 준다', async () => {
+  let system = ''
+  await planCourse(request, [at('a', 'food'), at('b', 'cafe')], async (prompt) => { system = prompt.system; return [pick(1), pick(2)] })
+  expect(system).toContain('1.5km가 넘으면 대중교통으로 15분에 1km당 3분을 더합니다')
+})
+
+test('이미 들르는 체인점의 다른 지점으로는 채우지 않는다', async () => {
+  const shop = (id: string, title: string) => at(id, 'shopping', { title })
+  const pool = [shop('a', '올리브영 혜화역점'), at('b', 'cafe'), shop('c', '올리브영 대학로점'), { ...shop('d', '아트박스 대학로점'), ...north(300) }]
+  expect(added((await plan(pool, [], [pick(1), pick(2)], 1100)).stops)).toEqual(['d'])
+  expect(added((await plan(pool.slice(0, 3), [], [pick(1), pick(2)])).stops)).toEqual([])
 })

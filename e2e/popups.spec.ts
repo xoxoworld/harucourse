@@ -119,8 +119,10 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
   await expect(main(page)).toContainText('지도를 불러오지 못했습니다. 아래 버튼으로 위치를 옮겨 주세요.')
   await page.getByLabel('이름').fill('키보드 팝업')
   await page.getByLabel('끝나는 날').fill('2099-12-28')
-  await page.getByRole('radio', { name: '성수' }).focus()
-  await page.keyboard.press('ArrowLeft')
+  await expect(main(page)).toContainText('역에서 1km 안이면 성수 코스에')
+  await page.getByRole('radio', { name: '상봉' }).press('Space')
+  await expect(main(page)).toContainText('역에서 3km 안이면 상봉 코스에')
+  await page.getByRole('radio', { name: '도심' }).press('Space')
   await expect(page.getByRole('radio', { name: '종로' })).toBeChecked()
   for (const [name, text] of [['북쪽으로', '종로3가역에서 북쪽으로 약 50m'], ['북쪽으로', '종로3가역에서 북쪽으로 약 100m'], ['동쪽으로', '종로3가역에서 북동쪽으로 약 110m']]) {
     await page.getByRole('button', { name }).press('Enter')

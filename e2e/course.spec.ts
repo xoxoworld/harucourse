@@ -23,13 +23,14 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   let sent: Record<string, unknown> = {}
   await page.route('**/api/courses', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: course }) })
   await page.goto('/')
-  await page.getByRole('radio', { name: '홍대' }).check()
+  await page.getByRole('radio', { name: '도심' }).check()
+  await page.getByRole('radio', { name: '안국' }).check()
   await page.getByRole('checkbox', { name: '쇼핑' }).check()
   await page.getByLabel('바라는 점').fill('조용한 곳')
   await makeButton(page).click()
 
-  await expect(page.getByRole('heading', { name: '홍대 하루코스' })).toBeFocused()
-  expect(sent).toMatchObject({ areaId: 'hongdae', start: 720, end: 1140, tastes: ['shopping', 'food', 'cafe'], note: '조용한 곳' })
+  await expect(page.getByRole('heading', { name: '안국 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'anguk', start: 720, end: 1140, tastes: ['shopping', 'food', 'cafe'], note: '조용한 곳' })
   await expect(page.getByText(course.notice!)).toBeVisible()
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
   await expect(items).toHaveCount(3)
@@ -46,7 +47,7 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
 
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
   await expect(page.getByRole('heading', { name: '하루코스' })).toBeFocused()
-  await expect(page.getByRole('radio', { name: '홍대' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: '안국' })).toBeChecked()
   await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
 })
 
@@ -84,7 +85,7 @@ test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async 
   await page.route('**/api/courses', async (route) => { count += 1; await held; await route.fulfill({ json: course }) })
   await page.goto('/')
   await makeButton(page).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
-  await expect(page.getByRole('main').getByRole('status')).toContainText('만들고 있습니다')
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: '만들고' })).toContainText('만들고 있습니다')
   await page.getByLabel('바라는 점').press('Enter')
   release()
   await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()
@@ -104,12 +105,37 @@ test('키보드만으로 만들 수 있다', async ({ page }) => {
   await blockMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
-  await page.getByRole('radio', { name: '성수' }).focus()
-  await page.keyboard.press('ArrowLeft')
+  await page.getByRole('radio', { name: '동부' }).focus()
+  await page.keyboard.press('ArrowRight') // 마지막 권역에서 처음으로 돌아온다
+  await expect(page.getByRole('radio', { name: '도심' })).toBeChecked()
   await expect(page.getByRole('radio', { name: '종로' })).toBeChecked()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('radio', { name: '종로' })).toBeFocused()
   for (let i = 0; i < 20 && !(await makeButton(page).evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
+})
+
+test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도 그 동네로 만든다', async ({ page }) => {
+  await blockMap(page)
+  let sent: Record<string, unknown> = {}
+  await page.route('**/api/courses', (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: course }) })
+  await page.goto('/')
+  const areas = page.getByRole('group', { name: '동네' })
+  await expect(areas.getByRole('radio', { name: '성수' })).toBeChecked()
+  const transit = page.getByText('대중교통으로 이동하는 곳이 있을 수 있습니다')
+  await expect(transit).toHaveCount(0)
+  await areas.getByRole('radio', { name: '상봉' }).check()
+  await expect(page.locator('form').getByRole('status').filter({ hasText: '대중교통으로' })).toBeVisible()
+
+  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '도심' }).check()
+  await expect(areas.getByRole('radio')).toHaveCount(7)
+  await expect(areas.getByRole('radio', { name: '성수' })).toHaveCount(0)
+  await expect(transit).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await makeButton(page).click()
+  await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'jongno' })
 })
 
 test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만들 수 있다', async ({ page }) => {

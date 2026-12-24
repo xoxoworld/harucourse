@@ -93,6 +93,9 @@ export function summarize(entries: Entry[]) {
     /** AI가 아니라 코드가 더한 곳 */
     filledStops: share(stops.filter(({ reason }) => reason === FILL_REASON || reason === BREAK_REASON).length, stops.length),
     endsEarly: share(courses.filter(({ request, result }) => request.end - result.stops.at(-1)!.end > 120).length, courses.length),
+    /** 이동 시간의 합이 하루의 3분의 1을 넘는 코스 */
+    longTravel: share(courses.filter(({ request, result }) =>
+      result.stops.reduce((sum, { travel }) => sum + (travel?.minutes ?? 0), 0) > (request.end - request.start) / 3).length, courses.length),
     callsPerCourse: courses.length ? courseAsks.length / courses.length : null,
     /** AI 코스 하나에서 AI를 기다린 시간의 합 */
     seconds: spread(courses.map((entry) => entry.asks.reduce((sum, { seconds }) => sum + seconds, 0))),

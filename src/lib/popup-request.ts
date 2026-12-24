@@ -35,7 +35,7 @@ const schema = (today: string) => z
   .refine(({ lastDay }) => lastDay >= today, '이미 끝난 팝업입니다.')
   .refine(({ opens, closes }) => (opens === null) === (closes === null), '여는 시각과 닫는 시각을 모두 골라 주세요.')
   .refine(({ opens, closes }) => opens === null || closes === null || opens < closes, '닫는 시각을 여는 시각보다 늦게 골라 주세요.')
-  .refine((point) => areaAt(point), '성수, 홍대, 종로의 역에서 1km 안을 골라 주세요.')
+  .refine((point) => areaAt(point), '고를 수 있는 동네의 역에서 먼 곳입니다. 더 가까운 곳을 골라 주세요.')
 
 export function parsePopup(input: unknown, now: Date): { ok: true; value: PopupInput } | { ok: false; message: string } {
   const result = schema(dateRange(now).first).safeParse(input)

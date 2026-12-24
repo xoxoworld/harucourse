@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'vitest'
+import { AREAS } from '../src/lib/areas'
 import { db } from '../src/server/db'
 import { importPlaces } from '../src/server/import-places'
 import type { ListedPlace, TourApi } from '../src/server/tour-api'
@@ -85,4 +86,24 @@ test('목록을 끝까지 받지 못했으면 아무것도 빼지 않는다', as
   await expect(importPlaces(broken, all)).rejects.toThrow('목록 실패')
   await expect(importPlaces(fakeApi([]).api, all)).rejects.toThrow(/한 곳도/)
   expect(await db.place.count({ where: { gone: true } })).toBe(0)
+})
+
+test('처음 보는 쇼핑은 동네마다 가까운 40곳만 상세를 받고, 받아 둔 곳은 바뀌면 다시 받는다', async () => {
+  const seongsu = AREAS.find(({ id }) => id === 'seongsu')!
+  const shops = Array.from({ length: 42 }, (_, i) => listed(i + 1, { typeId: 38, lat: seongsu.lat + (i * 10) / 111_195, lng: seongsu.lng }))
+  const food = listed(99, { lat: seongsu.lat + 900 / 111_195, lng: seongsu.lng })
+  const first = fakeApi([...shops, food])
+  expect(await importPlaces(first.api, all)).toEqual({ listed: 43, details: 41, remaining: 0 })
+  expect(first.detailed).toContain('99')
+  expect(first.detailed).not.toContain('41')
+  // 먼저 받아 둔 1번이 멀어지고 내용도 바뀌었다.
+  const moved = fakeApi([{ ...shops[0], lat: seongsu.lat + 950 / 111_195, modifiedTime: '20260202000000' }, ...shops.slice(1), food])
+  await importPlaces(moved.api, all)
+  expect(moved.detailed.toSorted()).toEqual(['1', '41'])
+})
+
+test('한도에 걸릴 때 쇼핑이 뒤로 밀린다', async () => {
+  const { api, detailed } = fakeApi([listed(1, { typeId: 38, lat: 37.5446, lng: 127.0557 }), listed(2), listed(3)])
+  await importPlaces(api, { maxDetails: 2 })
+  expect(detailed.toSorted()).toEqual(['2', '3'])
 })

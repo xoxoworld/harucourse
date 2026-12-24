@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { areaAt, AREAS, type Area } from '../lib/areas'
 import { fromStation } from '../lib/course-text'
 import type { Point } from '../lib/travel'
+import { AreaPicker } from './area-picker'
 import { loadSdk, type KakaoMap, type KakaoMaps, type Overlay } from './kakao-sdk'
 
 const STEP_METERS = 50
 const METERS_PER_DEGREE = 111_195
 const MOVES = [['북쪽으로', 1, 0], ['남쪽으로', -1, 0], ['서쪽으로', 0, -1], ['동쪽으로', 0, 1]] as const
-/** 서쪽 역부터 */
-const LINE = [...AREAS].sort((a, b) => a.lng - b.lng)
 
 type Props = { value: Point | null; onChange: (point: Point | null) => void }
 
@@ -63,15 +62,8 @@ export function LocationPicker({ value, onChange }: Props) {
   return (
     <fieldset className="picker">
       <legend>위치</legend>
-      <p className="hint">가까운 역을 고르고 지도를 누르세요. 역에서 1km 안만 등록할 수 있습니다.</p>
-      <div className="picker-areas">
-        {LINE.map((each) => (
-          <label key={each.id}>
-            <input type="radio" name="area" checked={each.id === area.id} onChange={() => { setArea(each); onChange(null) }} />
-            <span>{each.name}</span>
-          </label>
-        ))}
-      </div>
+      <p className="hint">가까운 역을 고르고 지도를 누르세요. 역에서 {area.radiusKm}km 안이면 {area.name} 코스에 들어갑니다.</p>
+      <AreaPicker area={area} onChange={(next) => { setArea(next); onChange(null) }} />
       {failed
         ? <p className="notice" role="status">지도를 불러오지 못했습니다. 아래 버튼으로 위치를 옮겨 주세요.</p>
         : <section aria-label="지도" className="map"><div ref={box} /></section>}

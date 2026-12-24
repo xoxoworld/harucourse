@@ -24,7 +24,7 @@ test('순서가 같으면 그대로이고, 바꿨다가 되돌려도 처음과 �
 test('새 순서로 시각과 이동을 다시 계산하고, 이유와 머무는 시간은 장소를 따라간다', () => {
   expect(stopsOf([place('b', 600, undefined, 30), place('a')])).toMatchObject([
     { placeId: 'b', start: t(11), end: t(11, 30), travel: null, reason: '이유 b' },
-    { placeId: 'a', start: t(11, 42), end: t(12, 42), travel: { mode: 'walk', minutes: 12 }, reason: '이유 a' },
+    { placeId: 'a', start: t(11, 45), end: t(12, 45), travel: { mode: 'walk', minutes: 12 }, reason: '이유 a' },
   ])
 })
 

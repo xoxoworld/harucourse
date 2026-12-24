@@ -21,7 +21,7 @@ const NAME = '이름을 1~40자로 써 주세요. 주소와 < 기호는 쓸 수 
 const BOTH = '여는 시각과 닫는 시각을 모두 골라 주세요.'
 const TIME = '닫는 시각을 여는 시각보다 늦게 골라 주세요.'
 const DAY = '날짜를 확인해 주세요.'
-const PLACE = '성수, 홍대, 종로의 역에서 1km 안을 골라 주세요.'
+const PLACE = '고를 수 있는 동네의 역에서 먼 곳입니다. 더 가까운 곳을 골라 주세요.'
 test.each([
   [{ title: ' ' }, NAME], [{ title: '가'.repeat(41) }, NAME], [{ title: '<b>' }, NAME], [{ title: 'http://a.kr' }, NAME],
   [{ lastDay: '2027-01-03' }, '이미 끝난 팝업입니다.'],
