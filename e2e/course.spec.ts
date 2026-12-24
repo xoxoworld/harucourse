@@ -117,6 +117,17 @@ test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 �
   await expect(page.getByRole('heading', { name: '가게0' })).toBeVisible()
 })
 
+test('첫 화면이 뜨는 동안 내용이 밀리지 않는다', async ({ page }) => {
+  await page.goto('/')
+  await expect(makeButton(page)).toBeEnabled()
+  const shift = await page.evaluate(() => new Promise<number>((done) => {
+    let sum = 0
+    new PerformanceObserver((list) => { for (const entry of list.getEntries()) sum += (entry as unknown as { value: number }).value }).observe({ type: 'layout-shift', buffered: true })
+    setTimeout(() => done(sum), 300)
+  }))
+  expect(shift).toBeLessThan(0.1)
+})
+
 test('노선은 세 역마다 꺾여 이어진다', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('radio', { name: '도심' }).check()

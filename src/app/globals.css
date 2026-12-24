@@ -40,6 +40,8 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
 .sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
+/* 내용이 오면 바닥글이 밀려 내려가므로, 처음부터 화면 밖에 둔다. */
+.coming { min-height: 100vh; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1rem; min-height: 3.25rem; padding-top: 0.5rem; font-size: 0.9375rem; }
