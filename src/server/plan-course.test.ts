@@ -174,18 +174,38 @@ test('고정한 곳을 알려 주고, 머무는 시간은 고정한 값을 쓴�
   expect(stops).toMatchObject([{ placeId: 'a', start: 720, end: 780 }, { placeId: 'b', start: 780, end: 825 }])
 })
 
-test('고정한 곳이 빠지면 다시 묻고, 장소가 적어도 고정한 곳이 있는 답을 쓴다', async () => {
-  const ask = answers([pick(1), pick(3)], [pick(2), pick(4), pick(1)])
-  expect((await planCourse(request, candidates, ask, keep)).stops.map(({ placeId }) => placeId)).toEqual(['b', 'a'])
-  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ number: 2, problem: '고정한 곳이 빠졌습니다' })
+const idsOf = (stops: { placeId: string }[]) => stops.map(({ placeId }) => placeId)
 
-  const lost = answers([pick(2), pick(4), pick(1)], [pick(1), pick(3)])
-  expect((await planCourse(request, candidates, lost, keep)).stops.map(({ placeId }) => placeId)).toEqual(['b', 'a'])
+test('AI가 고정한 곳을 빼도 다시 묻지 않고 넣는다', async () => {
+  const ask = answers([pick(1), pick(3)])
+  const { stops } = await planCourse(request, candidates, ask, keep)
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(idsOf(stops).toSorted()).toEqual(['a', 'b', 'c'])
+  expect(stops.find(({ placeId }) => placeId === 'b')).toSatisfy(({ start, end }) => end - start === 45)
 })
 
-test('끝까지 고정한 곳이 빠지면 오류다', async () => {
-  await expect(planCourse(request, candidates, answers([pick(1), pick(3)], [pick(1), pick(3)]), keep)).rejects.toThrow('고정한 곳')
-  await expect(planCourse(request, candidates, answers([pick(1), pick(3)], new Error('실패')), keep)).rejects.toThrow('고정한 곳')
+test('고정한 곳이 문 열기 전이면 갈 수 있는 순서로 옮긴다', async () => {
+  const pool = [place('late', '14:00~22:00'), place('noon', '12:30~22:00'), place('a'), place('b')]
+  const must = [{ placeId: 'late' }, { placeId: 'noon' }]
+  const ask = answers([pick(1), pick(2), pick(3), pick(4)])
+  const { stops } = await planCourse({ ...request, start: 660, end: 960 }, pool, ask, must)
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(idsOf(stops)).toHaveLength(4)
+  expect(stops.find(({ placeId }) => placeId === 'late')!.start).toBeGreaterThanOrEqual(840)
+  expect(stops.find(({ placeId }) => placeId === 'noon')!.start).toBeGreaterThanOrEqual(750)
+})
+
+test('고정한 곳의 자리가 없으면 다른 곳을 뒤에서부터 뺀다', async () => {
+  const { stops } = await planCourse(request, candidates, answers([pick(1), pick(3), { ...pick(2), stayMinutes: 90 }], new Error('실패')), [{ placeId: 'b' }])
+  expect(idsOf(stops).toSorted()).toEqual(['a', 'b'])
+})
+
+test('고정한 곳을 어떻게 해도 못 넣으면 다시 묻고, 끝까지 안 되면 오류다', async () => {
+  const never = [{ placeId: 'd', stayMinutes: 45 }]
+  const ask = answers([pick(1), pick(3)], [pick(1), pick(3)])
+  await expect(planCourse(request, candidates, ask, never)).rejects.toThrow('고정한 곳')
+  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ number: 4, problem: '고정한 곳이 빠졌습니다' })
+  await expect(planCourse(request, candidates, answers([pick(1), pick(3)], new Error('실패')), never)).rejects.toThrow('고정한 곳')
 })
 
 test('고정한 곳만 남은 답은 다시 묻고, 끝까지 새 곳이 없으면 오류다', async () => {

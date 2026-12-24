@@ -48,12 +48,20 @@ test('못 가거나 사라졌거나 동네 밖이면 AI에 묻지 않고 횟수�
   expect(await db.usage.count()).toBe(0)
 })
 
-test('AI가 빼면 다시 묻고, 그래도 빼면 예시로 바꾸지 않고 알린다', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {})
+test('AI가 빼도 다시 묻지 않고 넣는다', async () => {
   const ask = answer(2, 3)
+  const result = await make(['1'], ask)
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(result.ok && result.course.stops.map(({ placeId }) => placeId)).toContain('1')
+})
+
+test('넣을 자리가 없으면 다시 묻고, 그래도 없으면 예시로 바꾸지 않고 알린다', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await db.place.update({ where: { contentId: '1' }, data: { hoursText: '14:00~22:00' } })
+  const ask = answer(1) // 그 앞을 채울 곳을 고르지 않아 오래 기다려야 한다
   expect(await make(['1'], ask)).toEqual({ ok: false, message: '꼭 갈 곳을 모두 넣은 코스를 만들지 못했습니다. 시간을 늘리거나 한 곳을 빼 주세요.' })
   expect(ask).toHaveBeenCalledTimes(2)
-  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toEqual([{ number: 1, problem: '고정한 곳이 빠졌습니다' }])
+  expect(JSON.parse(ask.mock.calls[1][0].input).problems).toContainEqual({ number: 1, problem: '고정한 곳이 빠졌습니다' })
 })
 
 test('이을 곳이 없으면 취향이나 시간을 바꾸라고 한다', async () => {

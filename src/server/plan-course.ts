@@ -132,6 +132,32 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   return { stops: planned, dropped, feedback, missing: missing.length }
 }
 
+/**
+ * AI가 고정한 곳을 빼거나 못 가는 순서에 두면 코드가 자리를 찾는다. 다시 물어도 같은 실수를 했다(docs/stage7b-result.md).
+ * 나머지는 AI가 고른 순서 그대로 두되, 자리가 없으면 뒤에서부터 뺀다. 그래도 없으면 AI의 답을 그대로 돌려준다.
+ */
+function placeKeep(request: CourseRequest, candidates: Candidate[], picked: Suggestion[], keep: Keep[]): Suggestion[] {
+  const numbers = keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1)
+  const check = (picks: Suggestion[]) => ({ picks, ...arrange(request, candidates, picks, keep) })
+  const place = (picks: Suggestion[], number: number) => {
+    const now = check(picks)
+    if (now.stops.some(({ placeId }) => placeId === candidates[number - 1].id)) return picks
+    const pick = picks.find((other) => other.number === number) ?? { number, stayMinutes: FILL_STAY, reason: '' }
+    const rest = picks.filter((other) => other.number !== number)
+    return [now, ...[...rest, pick].map((_, i) => check(rest.toSpliced(i, 0, pick)))]
+      .sort((a, b) => a.missing - b.missing || b.stops.length - a.stops.length || endOf(a) - endOf(b))[0].picks
+  }
+  const endOf = ({ stops }: { stops: Stop[] }) => stops.at(-1)?.end ?? 0
+  for (let picks = picked; ;) {
+    // 한 곳을 놓아야 다른 곳의 자리가 생기기도 해서 고정한 곳의 수만큼 되풀이한다.
+    const placed = numbers.flatMap(() => numbers).reduce(place, picks)
+    if (!check(placed).missing) return placed
+    const last = picks.findLastIndex(({ number }) => !numbers.includes(number))
+    if (last < 0) return picked
+    picks = picks.toSpliced(last, 1)
+  }
+}
+
 /** 시간이 많이 남으면 끝에 한 곳씩 더한다. AI에게 더 채우라고 하면 새로 어긋나기도 했다(docs/stage4-accuracy.md). */
 function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candidate[], picked: Suggestion[], keep: Keep[]) {
   const pool = [...candidates, ...breaks]
@@ -175,13 +201,14 @@ export async function planCourse(
     ...inputFor(request, candidates),
     ...(keep.length && { keep: keep.map(({ placeId }) => candidates.findIndex(({ id }) => id === placeId) + 1) }),
   }
-  const previous = await ask({ system: SYSTEM, input: JSON.stringify(input) })
-  let suggestions = previous
-  let best = arrange(request, candidates, previous, keep)
+  const answer = async (more: object = {}) =>
+    placeKeep(request, candidates, await ask({ system: SYSTEM, input: JSON.stringify({ ...input, ...more }) }), keep)
+  let suggestions = await answer()
+  let best = arrange(request, candidates, suggestions, keep)
 
   if (best.feedback.length) {
     try {
-      const retry = await ask({ system: SYSTEM, input: JSON.stringify({ ...input, previous, problems: best.feedback }) })
+      const retry = await answer({ previous: suggestions, problems: best.feedback })
       const second = arrange(request, candidates, retry, keep)
       const better = best.missing - second.missing || second.stops.length - best.stops.length
       if (better >= 0) {
