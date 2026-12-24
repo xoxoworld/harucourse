@@ -345,6 +345,15 @@ test('만들기 버튼은 첫 화면부터 보이고, 초점이 간 칸을 가�
   await inView('그만두기')
 })
 
+test('브라우저 글자를 두 배로 키우면 만들기 버튼이 화면에 붙어 양식을 가리지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } })
+  await page.goto('/')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px')
+  await expect(page.locator('.submit')).toHaveCSS('position', 'static')
+})
+
 test('지도는 화면의 4분의 1만 가리고, 번호와 카카오맵 링크는 44px까지 눌린다', async ({ page }) => {
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))

@@ -219,8 +219,9 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 @media (max-height: 480px) and (max-width: 59.99rem) {
   .course { --covered: 0rem; }
   .course .map { position: relative; height: 70vh; }
-  .submit { position: static; }
 }
+/* 버튼은 지도와 달리 em으로 쓴다. 글자를 키우면 버튼과 기다림 표시가 양식을 거의 다 가린다. */
+@media (max-height: 30em) { .submit { position: static; } }
 
 @media (min-width: 60rem) {
   body:has(.course) :is(main, .footer, .account) { max-width: 72rem; }
