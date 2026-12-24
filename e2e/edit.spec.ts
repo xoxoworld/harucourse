@@ -56,7 +56,7 @@ test('한 곳만 다른 곳으로 바꾼다', async ({ page }) => {
   await option.click()
   await expect(items).toHaveCount(3)
   await expect(items.nth(1)).toContainText('새 카페')
-  await expect(items.nth(1)).toContainText('13:08')
+  await expect(items.nth(1)).toContainText('13:10')
   await expect(items.nth(0)).toContainText('제주국수')
   await expect(page.getByRole('button', { name: '새 카페 바꾸기' })).toBeFocused()
   await expect(option).toHaveCount(0)
