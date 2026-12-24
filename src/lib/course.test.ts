@@ -12,7 +12,7 @@ test('이동 시간을 더해 이어 붙인다', () => {
   expect(build([place('a'), place('b', '10:00~22:00', 600)], [['a', 60], ['b', 30]])).toEqual({
     stops: [
       { placeId: 'a', start: t(12), end: t(13), hours: 'open', restKnown: true, travel: null },
-      { placeId: 'b', start: t(13, 12), end: t(13, 42), hours: 'open', restKnown: true, travel: { mode: 'walk', minutes: 12 } },
+      { placeId: 'b', start: t(13, 15), end: t(13, 45), hours: 'open', restKnown: true, travel: { mode: 'walk', minutes: 12 } },
     ],
     problems: [],
   })
@@ -30,6 +30,15 @@ test('준비시간에 걸치거나 마지막 주문 뒤에 도착하면 갈 수 
   const dinner = place('b', '16:00~23:00 (마지막 주문 21:30)')
   expect(build([dinner], [['b', 30]], t(21, 40), t(23)).problems).toEqual([{ placeId: 'b', reason: 'closed' }])
   expect(build([dinner], [['b', 30]], t(21, 30), t(23)).stops).toHaveLength(1)
+})
+
+test('시각은 5분 단위로 올리고, 올린 시각으로 영업시간과 끝 시각을 본다', () => {
+  expect(build([place('a')], [['a', 47]], t(12, 1)).stops[0]).toMatchObject({ start: t(12, 5), end: t(12, 55) })
+  expect(build([place('a', '12:12~20:00')], [['a', 60]]).stops[0].start).toBe(t(12, 15))
+  const b = (hoursText: string) => place('b', hoursText, 600) // 걸어서 12분
+  expect(build([place('a'), b('10:00~13:45')], [['a', 60], ['b', 30]]).stops).toHaveLength(2)
+  expect(build([place('a'), b('10:00~13:44')], [['a', 60], ['b', 30]]).problems).toEqual([{ placeId: 'b', reason: 'closed' }])
+  expect(build([place('a'), b('10:00~22:00')], [['a', 60], ['b', 30]], t(12), t(13, 44)).problems).toEqual([{ placeId: 'b', reason: 'too-late' }])
 })
 
 test('영업시간을 모르면 표시하고 넣는다', () => {
@@ -57,5 +66,5 @@ test('후보에 없는 곳, 두 번 고른 곳, 이상한 머무는 시간은 �
 test('뺀 곳을 건너뛰고 앞의 장소에서 바로 이동한다', () => {
   const places = [place('a'), place('b', '20:00~22:00', 1200), place('c', '10:00~22:00', 600)]
   const { stops } = build(places, [['a', 60], ['b', 60], ['c', 60]])
-  expect(stops[1]).toMatchObject({ placeId: 'c', start: t(13, 12), travel: { minutes: 12 } })
+  expect(stops[1]).toMatchObject({ placeId: 'c', start: t(13, 15), travel: { minutes: 12 } })
 })
