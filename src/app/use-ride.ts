@@ -16,7 +16,8 @@ function lineOf(ol: HTMLOListElement) {
 /** 스크롤한 만큼 노선을 따라가며 지금 장소를 고른다. 맨 위에서는 아무 곳도 고르지 않는다(null). */
 export function useRide(list: RefObject<HTMLOListElement | null>, selected: number | null, onPick: (index: number | null) => void) {
   // 직접 고른 곳까지 화면이 움직이는 동안에는 지나치는 장소를 고르지 않는다.
-  const held = useRef(false)
+  // 움직이기 시작한 위치를 담아 둔다. null이면 붙잡지 않는다.
+  const held = useRef<number | null>(null)
   const pick = useEffectEvent((index: number | null) => { if (index !== selected) onPick(index) })
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function useRide(list: RefObject<HTMLOListElement | null>, selected: numb
       const [first, last] = [nodes[0], nodes[nodes.length - 1]]
       ol.style.setProperty('--from', `${first - ol.getBoundingClientRect().top}px`)
       ol.style.setProperty('--ride', `${Math.min(Math.max(line, first), last) - first}px`)
-      if (!scrolled || held.current) return
+      if (!scrolled || held.current !== null) return
       const passed = nodes.filter((y) => y <= line).length
       pick(passed ? passed - 1 : null)
     }
@@ -37,18 +38,22 @@ export function useRide(list: RefObject<HTMLOListElement | null>, selected: numb
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => draw(true))
     }
-    const release = () => { held.current = false }
+    const release = () => { held.current = null }
+    // 앞서 하던 스크롤의 scrollend가 누른 뒤에 늦게 오기도 한다. 아직 그 자리면 이번 이동이 끝난 것이 아니다.
+    const onScrollEnd = () => { if (window.scrollY !== held.current) release() }
     // 장소를 펼치면 길이만 다시 맞추고, 고른 곳은 그대로 둔다.
     const resized = new ResizeObserver(() => draw(false))
     resized.observe(ol)
     window.addEventListener('scroll', onScroll, { passive: true })
-    const inputs = ['wheel', 'touchmove', 'keydown', 'scrollend']
+    const inputs = ['wheel', 'touchmove', 'keydown']
     inputs.forEach((type) => window.addEventListener(type, release, { passive: true }))
+    window.addEventListener('scrollend', onScrollEnd)
     return () => {
       cancelAnimationFrame(frame)
       resized.disconnect()
       window.removeEventListener('scroll', onScroll)
       inputs.forEach((type) => window.removeEventListener(type, release))
+      window.removeEventListener('scrollend', onScrollEnd)
     }
   }, [list])
 
@@ -57,7 +62,7 @@ export function useRide(list: RefObject<HTMLOListElement | null>, selected: numb
     const ol = list.current!
     const { y, speed } = lineOf(ol)
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    held.current = true
+    held.current = window.scrollY
     onPick(index)
     // 화면이 1px 내려가면 장소는 1px 올라오고 기준선은 speed만큼 내려온다. 조금 더 밀어 확실히 지나게 한다.
     window.scrollBy({ top: Math.ceil((centerOf(ol.querySelectorAll('.node')[index]) - y) / (1 + speed)) + 2, behavior: still ? 'auto' : 'smooth' })
