@@ -23,7 +23,7 @@ export const MAX_STAY = 180
 
 /** 고른 순서대로 시각을 매긴다. 갈 수 없는 곳은 빼고 이유를 남긴다. */
 export function buildCourse(
-  input: { date: string; start: number; end: number; places: CoursePlace[] },
+  { maxWait = MAX_WAIT, ...input }: { date: string; start: number; end: number; places: CoursePlace[]; maxWait?: number },
   picks: Pick[],
 ): { stops: Stop[]; problems: Problem[] } {
   const places = new Map(input.places.map((place) => [place.id, place]))
@@ -47,7 +47,7 @@ export function buildCourse(
     const start: number | undefined = hours
       ? hours.sessions
           .map((session) => ({ ...session, at: Math.max(arrival, session.start) }))
-          .find(({ at, end, lastEntry }) => at - arrival <= MAX_WAIT && at <= lastEntry && at + stay <= end)?.at
+          .find(({ at, end, lastEntry }) => at - arrival <= maxWait && at <= lastEntry && at + stay <= end)?.at
       : arrival
     if (start === undefined) { reject('closed'); continue }
     if (start + stay > input.end) { reject('too-late'); continue }

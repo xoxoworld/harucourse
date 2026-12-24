@@ -6,6 +6,7 @@ import { AREAS, type Area } from '../lib/areas'
 import { earliestStart, FIRST_START, LAST_END, MAX_LENGTH, MAX_NOTE, MIN_LENGTH, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
 import { AreaPicker } from './area-picker'
+import { MustPicker } from './must-picker'
 import type { Account } from './save-course'
 import { STOPPED, Waiting } from './waiting'
 
@@ -41,6 +42,8 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
   const end = fitEnd(start, picked.end)
   const tooLate = earliest > LAST_START
   const [refused, setRefused] = useState('')
+  const [must, setMust] = useState(initial?.must ?? [])
+  const [emptied, setEmptied] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const makeButton = useRef<HTMLButtonElement>(null)
   const tomorrow = new Date(Date.parse(first) + 86_400_000).toISOString().slice(0, 10)
@@ -54,6 +57,12 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
     setPicked({ start: Number(read('start')), end: Number(read('end')) })
     setEarliest(earliestStart(read('date'), new Date()))
   }, [initial])
+
+  function changeArea(next: Area) {
+    setArea(next)
+    setEmptied(must.length > 0)
+    setMust([])
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,6 +80,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
       end,
       tastes: data.getAll('taste') as Taste[],
       note: String(data.get('note')),
+      ...(must.length > 0 && { must }),
     })
   }
 
@@ -79,7 +89,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
       <h1 ref={headingRef} tabIndex={-1} className="sign">하루코스</h1>
       <p className="lead">어느 역에서 하루를 보낼까요? AI가 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
-      <AreaPicker area={area} onChange={setArea} />
+      <AreaPicker area={area} onChange={changeArea} />
       <p className="hint" role="status">
         {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
       </p>
@@ -116,6 +126,9 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
         ))}
         <Suspense><PopupTaste account={account} checked={initial?.tastes.includes('popup')} /></Suspense>
       </fieldset>
+
+      <MustPicker key={area.id} areaId={area.id} ids={must} onChange={(ids) => { setMust(ids); setEmptied(false) }} />
+      <p className="hint" role="status">{emptied && '동네가 바뀌어 꼭 갈 곳을 비웠습니다.'}</p>
 
       <label className="field">
         바라는 점

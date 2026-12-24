@@ -1,8 +1,9 @@
-import { areaAt, AREAS } from '../lib/areas'
+import { areaAt, AREAS, type Area } from '../lib/areas'
 import { MIN_STAY, type CoursePlace } from '../lib/course'
 import type { CourseRequest, Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
 import { hoursOn } from '../lib/hours'
+import type { PlaceName } from '../lib/must'
 import { straightKm } from '../lib/travel'
 import type { Place, Popup } from '../generated/prisma/client'
 import { db } from './db'
@@ -58,18 +59,31 @@ export async function findPlaces(ids: string[], mine?: { userId: string; date: s
   return [...places.map(toCandidate), ...popups].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
 }
 
+/** 동네를 넉넉하게 감싸는 네모 안의 장소 */
+function placesAround({ lat, lng, radiusKm }: Area) {
+  const north = (radiusKm * 1.01) / KM_PER_DEGREE
+  const east = north / Math.cos((lat * Math.PI) / 180)
+  const around = { lat: { gte: lat - north, lte: lat + north }, lng: { gte: lng - east, lte: lng + east } }
+  return db.place.findMany({ where: { gone: false, ...around }, orderBy: { contentId: 'asc' } })
+}
+
+/** 꼭 갈 곳을 찾을 이름 목록. 역에서 가까운 곳부터 준다. */
+export async function listPlaces(area: Area): Promise<PlaceName[]> {
+  return (await placesAround(area))
+    .map((place) => ({ place, km: straightKm(area, place) }))
+    .filter(({ km }) => km <= area.radiusKm)
+    .sort((a, b) => a.km - b.km)
+    .map(({ place }) => ({ id: place.contentId, title: place.title, taste: tasteOf(place), address: place.address }))
+}
+
 /** 그날 그 시간에 갈 수 있는 곳을 취향마다 섞어서 고른다. 팝업은 userId의 것만 넣는다. */
 export async function findCandidates(
   request: CourseRequest, { userId, random = Math.random }: { userId?: string | null; random?: () => number } = {},
 ): Promise<Candidate[]> {
   const area = AREAS.find(({ id }) => id === request.areaId)!
-  const { lat, lng, radiusKm } = area
-  // 원을 조금 넉넉하게 감싸는 네모
-  const north = (radiusKm * 1.01) / KM_PER_DEGREE
-  const east = north / Math.cos((lat * Math.PI) / 180)
-  const around = { lat: { gte: lat - north, lte: lat + north }, lng: { gte: lng - east, lte: lng + east } }
+  const { radiusKm } = area
   const [places, popups] = await Promise.all([
-    db.place.findMany({ where: { gone: false, ...around }, orderBy: { contentId: 'asc' } }),
+    placesAround(area),
     userId && request.tastes.includes('popup') ? popupsOn(userId, request.date) : [],
   ])
 

@@ -1,9 +1,12 @@
+import { AREAS } from '../lib/areas'
 import { TIME_STEP, type CourseRequest } from '../lib/course-request'
+import { mustProblem } from '../lib/must'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import type { KeptPlace } from '../lib/edit-request'
+import { straightKm } from '../lib/travel'
 import { findCandidates, findPlaces, type Candidate } from './candidates'
 import { BusyError, createGemini, SlowError, type AskAi } from './gemini'
-import { arrange, MIN_STOPS, planCourse, type PlannedCourse } from './plan-course'
+import { arrange, MIN_STOPS, planCourse, PlanError, type PlannedCourse } from './plan-course'
 import { clientIp, personKey, takeUsage } from './usage'
 
 export type CourseResult = PlannedCourse & { source: 'ai' | 'sample'; notice: string | null }
@@ -63,8 +66,8 @@ async function planWithAi(
   request: CourseRequest,
   { ask, backup, ip, now, salt, dailyLimit, retryMs = 2_000 }: Options,
   readPool: () => Promise<Pool | string>,
-  keep?: KeptPlace[],
-): Promise<{ course: PlannedCourse } | { reason: string }> {
+  keep?: Parameters<typeof planCourse>[3],
+): Promise<{ course: PlannedCourse } | { reason: string; answered?: boolean }> {
   const unavailable = '지금은 AI로 만들 수 없어'
   if (!ask) return { reason: unavailable }
 
@@ -103,23 +106,51 @@ async function planWithAi(
   } catch (error) {
     if (error instanceof DailyLimitError) return { reason: '오늘 준비된 AI 사용량이 모두 찼습니다.' }
     console.error('코스 만들기 실패:', error instanceof Error ? error.message : error)
-    return { reason: unavailable }
+    return { reason: unavailable, answered: error instanceof PlanError }
   }
 }
 
-export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
+/** must는 후보 맨 앞에 두고 반드시 넣는다. */
+async function planNew(request: CourseRequest, options: Options, must: Candidate[] = []): Promise<{ course: CourseResult } | { reason: string; answered?: boolean }> {
   let hadPopup = false
+  const mustIds = must.map(({ id }) => id)
   const result = await planWithAi(request, options, async () => {
-    const pool = await findPool(request, options.userId)
-    hadPopup = pool.candidates.some(({ taste }) => taste === 'popup')
-    return pool
-  })
-  if (!('course' in result)) return sampleCourse(request, result.reason)
+    const { candidates, breaks } = await findPool(request, options.userId, mustIds)
+    hadPopup = candidates.some(({ taste }) => taste === 'popup')
+    return { candidates: [...must, ...candidates], breaks }
+  }, mustIds.map((placeId) => ({ placeId })))
+  if (!('course' in result)) return result
   const missed = request.tastes.includes('popup') && !result.course.stops.some(({ taste }) => taste === 'popup')
   const why = hadPopup
     ? '이번에는 내 팝업을 넣지 못했습니다. 조건을 바꾸거나 다시 짜 보세요.'
     : '그날 이 동네에서 갈 수 있는 내 팝업이 없어 다른 곳으로 짰습니다.'
-  return { source: 'ai', notice: missed ? why : null, ...result.course }
+  return { course: { source: 'ai', notice: missed ? why : null, ...result.course } }
+}
+
+export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {
+  const result = await planNew(request, options)
+  return 'course' in result ? result.course : sampleCourse(request, result.reason)
+}
+
+/** 꼭 갈 곳이 모두 들어간 코스만 준다. 안 되면 예시로 바꾸지 않고 이유를 준다. */
+export async function makeCourseWith(mustIds: string[], request: CourseRequest, options: Options): Promise<{ ok: true; course: CourseResult } | { ok: false; message: string }> {
+  const area = AREAS.find(({ id }) => id === request.areaId)!
+  const must = await findPlaces(mustIds)
+  const lost = mustIds.findIndex((id) => !must.some((place) => place.id === id))
+  // 한도를 세기 전에 거른다. 세 곳만 번호로 읽어 가볍다.
+  const problem = lost >= 0 ? `꼭 갈 곳 ${lost + 1}번의 정보가 없어졌습니다. 빼고 다시 눌러 주세요.`
+    : must.some((place) => straightKm(area, place) > area.radiusKm) ? '꼭 갈 곳이 고른 동네 밖에 있습니다. 빼고 다시 눌러 주세요.'
+    : mustProblem(request, must)
+  if (problem) return { ok: false, message: problem }
+
+  const result = await planNew(request, options, must)
+  if ('course' in result) return { ok: true, course: result.course }
+  return {
+    ok: false,
+    message: result.answered ? '꼭 갈 곳을 모두 넣은 코스를 만들지 못했습니다. 시간을 늘리거나 한 곳을 빼 주세요.'
+      : result.reason === TOO_FEW ? '꼭 갈 곳과 이을 만한 곳이 적습니다. 취향이나 시간을 바꿔 주세요.'
+      : `${result.reason} 꼭 갈 곳을 넣지 못했습니다. 꼭 갈 곳을 빼면 예시 코스를 볼 수 있습니다.`,
+  }
 }
 
 /** 고정한 곳은 두고 나머지를 새로 고른다. 안 되면 예시로 바꾸지 않고 이유만 준다. */
