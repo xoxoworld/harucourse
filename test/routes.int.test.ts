@@ -32,7 +32,8 @@ test('가까우면 걷는 길, 멀면 대중교통을 찾고 필요한 것만 �
 })
 
 test('한 구간이 실패해도 나머지는 주고, 엉뚱한 답은 버린다', async () => {
-  kakao.mockResolvedValueOnce(new Response('', { status: 429 }))
+  // 두 구간을 함께 부르므로 순서가 아니라 주소로 가른다.
+  kakao.mockImplementation(async (url) => (String(url).includes(`start_y=${a.lat}`) ? new Response('', { status: 429 }) : Response.json(walk)))
   expect((await (await ask([[a, near], [near, a]])).json()).routes).toEqual([null, expect.objectContaining({ minutes: 11 })])
   kakao.mockResolvedValueOnce(Response.json({ status: 'NO_RESULTS' }))
   expect(await (await ask([[a, near]])).json()).toEqual({ routes: [null] })
