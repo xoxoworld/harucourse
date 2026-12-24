@@ -242,3 +242,19 @@ test('홈 화면에 추가할 이름과 아이콘이 있다', async ({ page, req
   for (const { src } of manifest.icons) expect((await request.get(src)).headers()['content-type']).toBe('image/png')
   expect((await request.get((await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!)).ok()).toBe(true)
 })
+
+test('공유를 켜고 꺼도 지도를 다시 그리지 않고 고른 장소가 남는다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.goto(`/courses/${id}`)
+  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })
+  await pin.click()
+  await pin.evaluate((el) => { el.dataset.kept = 'yes' })
+  for (const name of ['공유 링크 만들기', '공유 끄기']) {
+    const refreshed = page.waitForResponse((response) => response.url().includes(`/courses/${id}?_rsc`))
+    await page.getByRole('button', { name }).click()
+    await (await refreshed).finished()
+    await page.waitForTimeout(300)
+    await expect(pin).toHaveAttribute('data-kept', 'yes')
+    await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  }
+})

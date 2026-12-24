@@ -12,7 +12,10 @@ import { useRoutes } from './use-routes'
 
 /** 저장한 때의 코스를 보여 준다. 실제 길로 가면 늦을 때만 시각을 다시 맞춘다. */
 export function SavedCourse({ course, now, children }: { course: Omit<SavedView, 'id' | 'shareId'>; now: number; children?: ReactNode }) {
-  const { areaId, date, start, end, stops, updatedAt } = course
+  const { areaId, date, start, end, updatedAt } = course
+  // 공유를 켜고 끄면 같은 내용이 새로 온다. 내용이 같으면 그대로 두어 지도를 다시 그리지 않는다.
+  const [stops, setStops] = useState(course.stops)
+  if (JSON.stringify(stops) !== JSON.stringify(course.stops)) setStops(course.stops)
   const [selected, setSelected] = useState<number | null>(null)
   const routes = useRoutes(stops)
   const shown = withRoutes(stops, { date, end }, routes)
