@@ -13,7 +13,7 @@ import { Story } from './story'
 export function CoursePlanner({ first, last, account }: { first: string; last: string; account: Promise<Account> }) {
   const [made, setMade] = useState<{ request: CourseRequest; course: CourseResult; resumed?: Resumed } | null>(null)
   const [initial, setInitial] = useState<CourseRequest>()
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState<'make' | 'sample' | null>(null)
   const [error, setError] = useState('')
   // 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다.
   const busy = useRef(false)
@@ -49,15 +49,15 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     return () => document.removeEventListener('visibilitychange', away)
   }, [])
 
-  async function make(request: CourseRequest) {
+  async function make(request: CourseRequest, kind: 'make' | 'sample' = 'make') {
     if (busy.current) return
     busy.current = true
-    setPending(true)
+    setPending(kind)
     setError('')
     setStopped(false)
     const { signal } = (asking.current = new AbortController())
     try {
-      const response = await fetch('/api/courses', { method: 'POST', body: JSON.stringify(request), signal })
+      const response = await fetch(kind === 'sample' ? '/api/courses/sample' : '/api/courses', { method: 'POST', body: JSON.stringify(request), signal })
       const body = await response.json()
       if (response.ok) {
         setMade({ request, course: body })
@@ -68,7 +68,7 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
       else setError('코스를 만들지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
     } finally {
       busy.current = false
-      setPending(false)
+      setPending(null)
     }
   }
 
@@ -82,7 +82,7 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
       {/* 조건을 바꾸러 돌아왔을 때 고른 값이 남도록 숨기기만 한다. */}
       <div id="make" hidden={!!made}>
         {/* 되살린 조건은 처음 값이므로 폼을 새로 그린다. */}
-        <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} stopped={stopped} error={error} account={account} onMake={make} onStop={() => asking.current?.abort()} />
+        <CourseForm key={initial ? 'resumed' : 'new'} initial={initial} headingRef={formHeading} first={first} last={last} pending={pending} stopped={stopped} error={error} account={account} onMake={make} onSample={(request) => make(request, 'sample')} onStop={() => asking.current?.abort()} />
         <Story />
       </div>
       {made && <CourseView {...made} account={account} onBack={back} />}

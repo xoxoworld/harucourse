@@ -649,3 +649,30 @@ test('화면이 준비되기 전에 만들기를 눌러도 고른 것이 남고,
   expect(new URL(page.url()).search).toBe('')
   expect(sent).toMatchObject({ start: 14 * 60, end: 20 * 60, tastes: ['shopping', 'food', 'cafe'], note: '조용한 곳' })
 })
+
+test('예시 코스는 고른 동네로 바로 보여 주고, 돌아오면 고른 조건이 남는다', async ({ page }) => {
+  await fakeMap(page)
+  let asked: Record<string, unknown> = {}
+  await page.route('**/api/courses/sample', (route) => {
+    asked = route.request().postDataJSON()
+    return route.fulfill({ json: { ...course, source: 'sample', notice: 'AI 없이 미리 골라 둔 곳으로 짠 예시 코스를 보여 드립니다.' } })
+  })
+  await page.goto('/')
+  await page.getByRole('radio', { name: '건대' }).check()
+  await page.getByLabel('바라는 점').fill('조용한 곳')
+  await page.getByRole('button', { name: '건대 예시 코스 보기' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: '건대 하루코스' })).toBeFocused()
+  await expect(page.getByText('AI 없이 미리 골라 둔 곳으로 짠 예시 코스를 보여 드립니다.')).toBeVisible()
+  expect(asked).toMatchObject({ areaId: 'konkuk', note: '' })
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await expect(page.getByRole('radio', { name: '건대' })).toBeChecked()
+  await expect(page.getByLabel('바라는 점')).toHaveValue('조용한 곳')
+})
+
+test('예시 코스를 받지 못하면 이유를 알리고 다시 누를 수 있다', async ({ page }) => {
+  await page.route('**/api/courses/sample', (route) => route.fulfill({ status: 503, json: { message: '지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.' } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: '성수 예시 코스 보기' }).click()
+  await expect(page.getByText('지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.')).toBeVisible()
+  await expect(page.getByRole('button', { name: '성수 예시 코스 보기' })).toBeEnabled()
+})

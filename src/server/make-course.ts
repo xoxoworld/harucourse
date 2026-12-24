@@ -35,7 +35,7 @@ export function aiOptions(request: Request, now: Date): Options {
   }
 }
 
-async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
+export async function sampleCourse(request: CourseRequest, reason: string): Promise<CourseResult> {
   const places = (await findPlaces(SAMPLE_PLACE_IDS[request.areaId])).filter(({ taste }) => request.tastes.includes(taste))
   const suggestions = places.map((_, i) => ({ number: i + 1, stayMinutes: SAMPLE_STAY, reason: '' }))
   // 이른 시각에는 아직 연 곳이 없을 수 있어 시작을 늦춰 본다.
