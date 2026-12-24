@@ -12,7 +12,7 @@ const row = (contentId: string, title: string, extra: object = {}) => ({
 })
 beforeEach(async () => {
   await db.place.deleteMany()
-  await db.place.createMany({ data: [row('1', '가'), row('2', '나'), row('3', '저녁만', { hoursText: '18:00~22:00' })] })
+  await db.place.createMany({ data: [row('1', '가', { imageUrl: 'https://tong.visitkorea.or.kr/a.jpg', imageLicense: 'Type1' }), row('2', '나'), row('3', '저녁만', { hoursText: '18:00~22:00' })] })
 })
 afterEach(() => vi.restoreAllMocks())
 afterAll(() => db.$disconnect())
@@ -34,7 +34,7 @@ test('이름과 시각은 서버가 DB에서 계산하고, 메모와 브라우�
   const course = await getCourse(user.id, id)
   expect(course).toMatchObject({ id, areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1020, shareId: null })
   expect(course!.stops).toMatchObject([
-    { placeId: '1', title: '가', address: '서울 가', start: 720, end: 780, reason: '', travel: null },
+    { placeId: '1', title: '가', address: '서울 가', start: 720, end: 780, reason: '', travel: null, photo: { url: 'https://tong.visitkorea.or.kr/a.jpg', license: 'Type1' } },
     { placeId: '2', title: '나', end: expect.any(Number), reason: '' },
   ])
   const raw = JSON.stringify(await db.savedCourse.findUnique({ where: { id } }))

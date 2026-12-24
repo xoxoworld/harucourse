@@ -39,6 +39,13 @@ test('move는 원래 목록을 건드리지 않는다', () => {
   expect(items).toEqual(['a', 'b', 'c'])
 })
 
+test('사진은 장소를 따라가고, 없는 곳에는 생기지 않는다', () => {
+  const photo = { url: 'https://tong.visitkorea.or.kr/a.jpg', license: 'Type3' }
+  const stops = stopsOf(move([{ ...place('a'), photo }, place('b')], 0, 1))
+  expect(stops.map((stop) => stop.photo)).toEqual([undefined, photo])
+  expect(stops.map(toEditPlace).map((each) => each.photo)).toEqual([undefined, photo])
+})
+
 test('팝업이 끝나는 날은 장소를 따라가고, 다른 곳에는 생기지 않는다', () => {
   const stops = stopsOf([{ ...place('a'), until: '2027-01-10' }, place('b')])
   expect(stops.map(({ until }) => until)).toEqual(['2027-01-10', undefined])

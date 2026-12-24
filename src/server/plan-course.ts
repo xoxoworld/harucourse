@@ -5,7 +5,7 @@ import { clock } from '../lib/course-text'
 import type { KeptPlace } from '../lib/edit-request'
 import { hoursOn } from '../lib/hours'
 import { straightKm } from '../lib/travel'
-import type { Candidate } from './candidates'
+import type { Candidate, Photo } from './candidates'
 import type { AskAi, Suggestion } from './gemini'
 
 export type PlannedStop = Stop & {
@@ -19,6 +19,8 @@ export type PlannedStop = Stop & {
   reason: string
   /** 팝업이 끝나는 날. 다른 장소와 예전에 저장한 코스에는 없다. */
   until?: string
+  /** 사진이 있는 장소만. 팝업과 예전에 저장한 코스에는 없다. */
+  photo?: Photo
 }
 export type PlannedCourse = { stops: PlannedStop[]; dropped: { title: string; reason: Problem['reason'] }[] }
 
@@ -104,9 +106,9 @@ export function arrange(request: CourseRequest, candidates: Candidate[], suggest
   )
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]))
   const planned: PlannedStop[] = stops.map((stop) => {
-    const { title, address, taste, lat, lng, hoursText, restText, until } = byId.get(stop.placeId)!
+    const { title, address, taste, lat, lng, hoursText, restText, until, photo } = byId.get(stop.placeId)!
     const reason = safeReason(suggestions.find(({ number }) => idOf(number) === stop.placeId)!.reason)
-    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason, until }
+    return { ...stop, title, address, taste, lat, lng, hoursText, restText, reason, until, photo }
   })
   const dropped = problems.flatMap(({ placeId, reason }) => {
     const place = byId.get(placeId)
