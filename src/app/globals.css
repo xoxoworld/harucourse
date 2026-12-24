@@ -121,7 +121,7 @@ legend { padding: 0; }
 .must .hint:empty { margin-top: -0.75rem; }
 a.make { display: grid; place-content: center; text-decoration: none; }
 .make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
-.make[aria-disabled='true'] { background: var(--muted); cursor: progress; }
+.make:is(:disabled, [aria-disabled='true']) { background: var(--muted); cursor: progress; }
 
 /* 기다리는 동안 노선 위를 열차가 지나간다. */
 .riding { position: relative; overflow: hidden; height: 0.5rem; border-radius: 0.25rem; background: var(--platform); }

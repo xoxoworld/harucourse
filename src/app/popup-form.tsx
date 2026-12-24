@@ -7,12 +7,14 @@ import { clock } from '../lib/course-text'
 import { MAX_TITLE, NO_PLACE, type PopupInput } from '../lib/popup-request'
 import type { Point } from '../lib/travel'
 import { LocationPicker } from './location-picker'
+import { useReady } from './use-ready'
 
 const TIMES = Array.from({ length: (24 * 60) / TIME_STEP + 1 }, (_, i) => i * TIME_STEP)
 
 /** popup이 있으면 고치고, 없으면 새로 등록한다. */
 export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string }; today: string }) {
   const router = useRouter()
+  const ready = useReady()
   const [point, setPoint] = useState<Point | null>(popup ? { lat: popup.lat, lng: popup.lng } : null)
   const [error, setError] = useState('')
   // 묻다가 그만두면(false) 다시 나온 버튼으로 초점이 돌아온다.
@@ -86,7 +88,7 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
       </label>
       <p id="url-hint" className="hint">안 써도 됩니다. &quot;내 팝업&quot;에서만 보이고 공유한 코스에는 나오지 않습니다.</p>
       <p role="alert" className="error">{error}</p>
-      <button type="submit" className="make">{popup ? '저장' : '등록'}</button>
+      <button type="submit" className="make" disabled={!ready}>{popup ? '저장' : '등록'}</button>
       {popup && (asking ? (
         <div className="danger">
           <p id={warning}>삭제하면 되돌릴 수 없습니다.</p>
