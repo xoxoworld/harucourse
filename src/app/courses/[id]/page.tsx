@@ -17,7 +17,7 @@ async function Course({ params }: Pick<PageProps<'/courses/[id]'>, 'params'>) {
   const course = await getCourse(user.id, (await params).id)
   if (!course) return <p className="loading">{NOT_FOUND}</p>
   const { id, shareId, ...shown } = course
-  return <SavedCourse course={shown}><CourseControls id={id} title={courseTitle(shown.areaId)} shareId={shareId} /></SavedCourse>
+  return <SavedCourse course={shown} now={new Date().getTime()}><CourseControls id={id} title={courseTitle(shown.areaId)} shareId={shareId} /></SavedCourse>
 }
 
 export default function CoursePage({ params }: PageProps<'/courses/[id]'>) {

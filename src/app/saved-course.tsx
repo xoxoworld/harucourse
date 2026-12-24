@@ -6,11 +6,12 @@ import { routeNote, withRoutes } from '../lib/real-course'
 import type { SavedView } from '../server/saved-courses'
 import { CourseMap } from './course-map'
 import { StopItem } from './stop-item'
+import { Today } from './today'
 import { useRide } from './use-ride'
 import { useRoutes } from './use-routes'
 
 /** 저장한 때의 코스를 보여 준다. 실제 길로 가면 늦을 때만 시각을 다시 맞춘다. */
-export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id' | 'shareId'>; children?: ReactNode }) {
+export function SavedCourse({ course, now, children }: { course: Omit<SavedView, 'id' | 'shareId'>; now: number; children?: ReactNode }) {
   const { areaId, date, start, end, stops, updatedAt } = course
   const [selected, setSelected] = useState<number | null>(null)
   const routes = useRoutes(stops)
@@ -24,6 +25,7 @@ export function SavedCourse({ course, children }: { course: Omit<SavedView, 'id'
         <h1 className="sign">{courseTitle(areaId)}</h1>
         <p>{dayText(date)}, {clock(start)}부터 {clock(end)}까지</p>
       </header>
+      <Today date={date} stops={shown.stops} now={now} />
       <p className="notice">{savedText(updatedAt)}</p>
       <div className="course-body">
         <CourseMap stops={stops} routes={routes} selected={selected} onSelect={go} />
