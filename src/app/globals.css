@@ -264,6 +264,9 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .source { white-space: pre-line; font-size: 0.9375rem; }
 .address { font-size: 0.9375rem; color: var(--muted); }
 .address a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.report { display: grid; justify-items: start; gap: 0.5rem; }
+.report-open { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+.report .hint:empty { position: absolute; }
 .edit { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .edit button { padding: 0 0.75rem; }
 .edit button:disabled { border-color: var(--platform); color: var(--muted); cursor: default; }

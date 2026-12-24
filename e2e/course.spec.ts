@@ -676,3 +676,29 @@ test('예시 코스를 받지 못하면 이유를 알리고 다시 누를 수 �
   await expect(page.getByText('지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.')).toBeVisible()
   await expect(page.getByRole('button', { name: '성수 예시 코스 보기' })).toBeEnabled()
 })
+
+test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를 수 있다. 내 팝업에는 없다', async ({ page }) => {
+  await fakeMap(page)
+  const [first, second] = course.stops
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: [first, { ...second, taste: 'popup' }] } }))
+  const sent: unknown[] = []
+  await page.route('**/api/reports', (route) => {
+    sent.push(route.request().postDataJSON())
+    return sent.length === 1 ? route.fulfill({ status: 503, json: { message: '지금은 알릴 수 없습니다. 잠시 뒤 다시 눌러 주세요.' } }) : route.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
+  const open = items.nth(0).getByRole('button', { name: `${first.title} 정보가 달라요` })
+  await open.click()
+  await items.nth(0).getByRole('button', { name: '영업시간이 달라요' }).click()
+  await expect(items.nth(0)).toContainText('지금은 알릴 수 없습니다.')
+  await items.nth(0).getByRole('button', { name: '문을 닫았어요' }).click()
+  await expect(items.nth(0)).toContainText('알려 주셔서 고맙습니다.')
+  await expect(items.nth(0).getByRole('button', { name: '문을 닫았어요' })).toHaveCount(0)
+  await expect(open).toBeFocused()
+  expect(sent).toEqual([{ placeId: first.placeId, kind: 'hours' }, { placeId: first.placeId, kind: 'closed' }])
+  await expect(items.nth(1).getByRole('button', { name: /정보가 달라요/ })).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
+})
