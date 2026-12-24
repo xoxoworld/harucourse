@@ -20,6 +20,8 @@ export type Problem = {
 const MAX_WAIT = 30
 export const MIN_STAY = 15
 export const MAX_STAY = 180
+/** 이동 시간이 어림이라 시각을 1분 단위로 보여 주면 정확해 보인다. */
+const roundUp = (minutes: number) => Math.ceil(minutes / 5) * 5
 
 /** 고른 순서대로 시각을 매긴다. 갈 수 없는 곳은 빼고 이유를 남긴다. */
 export function buildCourse(
@@ -33,20 +35,21 @@ export function buildCourse(
   let previous: CoursePlace | null = null
   let leftAt = input.start
 
-  for (const { placeId, stayMinutes: stay } of picks) {
+  for (const { placeId, stayMinutes } of picks) {
     const reject = (reason: Problem['reason']) => problems.push({ placeId, reason })
     const place = places.get(placeId)
     if (!place) { reject('not-candidate'); continue }
     if (seen.has(placeId)) { reject('duplicate'); continue }
     seen.add(placeId)
-    if (!Number.isInteger(stay) || stay < MIN_STAY || stay > MAX_STAY) { reject('bad-stay'); continue }
+    if (!Number.isInteger(stayMinutes) || stayMinutes < MIN_STAY || stayMinutes > MAX_STAY) { reject('bad-stay'); continue }
+    const stay = roundUp(stayMinutes)
 
     const travel: Travel | null = previous && travelBetween(previous, place)
-    const arrival: number = leftAt + (travel?.minutes ?? 0)
+    const arrival: number = roundUp(leftAt + (travel?.minutes ?? 0))
     const hours = hoursOn(place.hoursText, place.restText, input.date)
     const start: number | undefined = hours
       ? hours.sessions
-          .map((session) => ({ ...session, at: Math.max(arrival, session.start) }))
+          .map((session) => ({ ...session, at: Math.max(arrival, roundUp(session.start)) }))
           .find(({ at, end, lastEntry }) => at - arrival <= maxWait && at <= lastEntry && at + stay <= end)?.at
       : arrival
     if (start === undefined) { reject('closed'); continue }

@@ -50,7 +50,7 @@ test('두 시간 넘게 남으면 다시 묻지 않고 가까운 곳으로 채�
   const { stops, dropped } = await planCourse({ ...request, end: 1010 }, pool, ask)
   expect(ask).toHaveBeenCalledTimes(1)
   expect(stops.map(({ placeId }) => placeId)).toEqual(['a', 'b', 'near'])
-  expect(stops[2]).toMatchObject({ start: 844, end: 904, hours: 'open', reason: '남는 시간에 들르기 좋은 가까운 곳' })
+  expect(stops[2]).toMatchObject({ start: 845, end: 905, hours: 'open', reason: '남는 시간에 들르기 좋은 가까운 곳' })
   expect(dropped).toEqual([])
 })
 
