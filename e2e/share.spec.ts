@@ -39,6 +39,18 @@ test('내 코스: 로그인 전, 비어 있을 때, 목록', async ({ page }) =>
   await expect(page).toHaveURL(`/courses/${id}`)
 })
 
+test('내 코스 목록에서 오늘 코스에만 오늘이라고 표시한다', async ({ page }) => {
+  const [id] = await owner(page, 2)
+  await db.savedCourse.update({ where: { id }, data: { date: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) } })
+  await db.savedCourse.updateMany({ where: { id: { not: id }, areaId: 'hongdae' }, data: { date: '2026-01-04' } })
+  await page.goto('/courses')
+  const items = page.getByRole('main').getByRole('listitem')
+  await expect(items.filter({ hasText: '성수 하루코스' }).getByText('오늘', { exact: true })).toBeVisible()
+  await expect(items.filter({ hasText: '홍대 하루코스' })).toBeVisible()
+  await expect(page.getByText('오늘', { exact: true })).toHaveCount(1)
+  expect(await fits(page)).toBe(true)
+})
+
 test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없다', async ({ page, browser }) => {
   const [id] = await owner(page)
   await page.goto(`/courses/${id}`)
