@@ -317,7 +317,8 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .stop summary { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(7.25rem, 30vw); grid-template-rows: auto auto 1fr; gap: 0.125rem min(0.75rem, 3vw); padding-bottom: 0.5rem; list-style: none; cursor: pointer; }
 .stop summary > * { grid-column: 1; }
 /* 변경 금지 사진이 많다. 자르거나 모서리를 둥글리지 않는다. */
-.stop .small { grid-area: 1 / 2 / 4; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: var(--platform); }
+.stop .small { grid-area: 1 / 2 / 4; }
+.small { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: var(--platform); }
 .none { display: grid; place-content: center; justify-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted); }
 .stop [open] > summary { grid-template-columns: minmax(0, 1fr); }
 .stop [open] .small { display: none; }
@@ -332,7 +333,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .time > span:last-child { margin-left: 0.25rem; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
 .kind { display: inline-flex; align-items: center; gap: 0.375rem; }
-.stop .dot { width: 1.25rem; height: 1.25rem; font-size: 0.75rem; }
+:is(.stop, .preview) .dot { width: 1.25rem; height: 1.25rem; font-size: 0.75rem; }
 .open { padding-top: 1rem; font-weight: 600; }
 .open:empty { display: none; }
 .stop h2 { font-size: 1.25rem; line-height: 1.35; font-weight: 600; }
@@ -376,6 +377,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .menu { position: static; order: 1; flex-basis: 100%; height: auto; min-height: 3.5rem; }
 }
 
+.preview { display: none; }
 @media (min-width: 60rem) {
   :root { --menu: 0rem; }
   .bar { min-height: 4.25rem; }
@@ -383,7 +385,25 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .menu a { min-height: 2.75rem; padding: 0 0.875rem; font-size: 1rem; }
   .menu svg { display: none; }
   .menu [aria-current] { color: var(--ink); box-shadow: inset 0 -0.1875rem var(--line); }
-  body:has(.course) :is(main, .footer, .bar) { max-width: none; }
+  body:has(.course, .home) :is(main, .footer, .bar) { max-width: none; }
+  /* 왼쪽에 조건과 소개, 오른쪽에 예시. 소개를 읽는 동안 예시는 붙어 있는다. */
+  .home { padding-right: 0; }
+  #make:not([hidden]) { display: grid; grid-template-columns: 27.5rem minmax(0, 1fr); column-gap: 1.25rem; }
+  #make > * { grid-column: 1; min-width: 0; }
+  #make > .preview { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: calc(100vh - 4.25rem); background: var(--platform); }
+  .preview > .hint { place-self: center; padding: 1.25rem; }
+  .preview .map { position: relative; height: auto; min-height: 0; margin: 0; }
+  .preview-day { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem 1rem; padding: 1rem 1.25rem; background: var(--board); }
+  .preview-day h2 { font-size: 1.0625rem; font-weight: 600; }
+  .preview-day button { min-height: 2.75rem; padding: 0 0.875rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; cursor: pointer; }
+  .preview-day > :is(ol, .hint) { grid-column: 1 / -1; }
+  .preview-day ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 10rem); gap: 0.75rem; list-style: none; }
+  .preview-day li { display: grid; align-content: start; font-size: 0.9375rem; line-height: 1.45; }
+  .preview-day time { margin-top: 0.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .preview-day strong { font-weight: 600; }
+  .preview-day [data-selected='true'] strong { text-decoration: underline var(--line) 0.1875rem; text-underline-offset: 0.25rem; }
+  .submit { grid-template-columns: 1fr; }
+  .submit .sample { display: none; }
   .course { --covered: 0rem; }
   /* 왼쪽에 일정, 오른쪽 끝까지 지도. 지도가 모든 줄에 걸쳐 있어 스크롤하는 동안 붙어 있는다. */
   body:has(.course) main { padding-right: 0; }

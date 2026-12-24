@@ -26,7 +26,7 @@ function PlacePhoto({ title, photo }: { title: string; photo: Photo }) {
 }
 
 /** 목록의 작은 사진. 관광공사가 따로 주는 작은 것을 쓰고, 없으면 원본을 쓴다. 이름이 옆에 있어 화면 낭독기에는 읽히지 않는다. */
-function SmallPhoto({ stop: { photo, taste } }: { stop: ShownStop }) {
+export function SmallPhoto({ stop: { photo, taste } }: { stop: Pick<ShownStop, 'photo' | 'taste'> }) {
   const [failed, setFailed] = useState(0)
   const src = photo && [...new Set([photo.url.replace('_image2_', '_image3_'), photo.url])][failed]
   if (!src) return <span className="small none"><TasteDot taste={taste} />사진 없음</span>
@@ -39,7 +39,7 @@ function SmallPhoto({ stop: { photo, taste } }: { stop: ShownStop }) {
   )
 }
 
-export const PhotoCredit = ({ stops }: { stops: ShownStop[] }) => stops.some(({ photo }) => photo) && <p className="hint">사진: 한국관광공사</p>
+export const PhotoCredit = ({ stops }: { stops: Pick<ShownStop, 'photo'>[] }) => stops.some(({ photo }) => photo) && <p className="hint">사진: 한국관광공사</p>
 
 export function StopItem({ ref, stop, previous, number, last, selected, pinned, onSelect, children }: Props) {
   const reason = reasonText(stop, { first: number === 1, last })

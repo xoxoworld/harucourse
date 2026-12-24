@@ -17,6 +17,10 @@ export const MAX_LENGTH = 12 * 60
 /** 시각은 0시부터 지난 분. must는 꼭 갈 곳의 장소 번호 */
 export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string; must?: string[] }
 
+/** 예시 코스의 조건. 동네와 날짜만 달라 주소 하나로 부른다. */
+export const sampleRequest = (areaId: Area['id'], date: string): CourseRequest => ({ areaId, date, start: 12 * 60, end: 19 * 60, tastes: ['food', 'cafe', 'culture'], note: '' })
+export const sampleUrl = ({ areaId, date }: CourseRequest) => `/api/courses/sample/${areaId}/${date}`
+
 const DAY_MS = 86_400_000
 /** 서울은 서머타임이 없어 늘 UTC+9다. */
 const seoulTime = (now: Date) => new Date(now.getTime() + 9 * 3_600_000)

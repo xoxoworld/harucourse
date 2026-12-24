@@ -68,3 +68,44 @@ test('첫 화면은 스크롤하지 않아도 더 자세히까지 보이고, 메
   await page.setViewportSize({ width: 844, height: 390 })
   await expect(page.getByRole('navigation', { name: '메뉴' })).toHaveCSS('position', 'static')
 })
+
+test('PC 첫 화면은 마지막에 고른 동네의 예시를 보여 주고, 길찾기는 부르지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await fakeMap(page)
+  let routes = 0
+  await page.route('**/api/courses/routes', (route) => { routes += 1; return route.fulfill({ json: { routes: [] } }) })
+  // 먼저 고른 동네의 답이 가장 늦게 온다.
+  await page.route('**/api/courses/sample/**', async (route) => {
+    const late = route.request().url().includes('/konkuk/')
+    if (late) await new Promise((done) => setTimeout(done, 800))
+    await route.fulfill({ json: { ...course, source: 'sample', stops: course.stops.map((each, i) => ({ ...each, lat: each.lat + i * 0.01, ...(late && { title: '늦게 온 곳' }) })) } }).catch(() => {})
+  })
+  await page.goto('/')
+  const preview = page.getByRole('region', { name: '예시 코스' })
+  await expect(preview.getByRole('heading', { name: '성수에서 보내는 하루, 예시' })).toBeVisible()
+  await page.getByRole('radio', { name: '건대' }).check()
+  await page.getByRole('radio', { name: '상봉' }).check()
+  await expect(preview.getByRole('heading', { name: '상봉에서 보내는 하루, 예시' })).toBeVisible()
+  await page.waitForTimeout(1_000)
+  await expect(preview.getByRole('heading', { name: '상봉에서 보내는 하루, 예시' })).toBeVisible()
+  await expect(preview.getByText('늦게 온 곳')).toHaveCount(0)
+  await preview.getByRole('button', { name: '2번 성수연방' }).click()
+  await expect(preview.locator('[data-selected="true"]')).toContainText('성수연방')
+  expect(routes).toBe(0)
+  await preview.getByRole('button', { name: '이 코스 자세히 보기' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: '상봉 하루코스' })).toBeFocused()
+})
+
+test('PC에서 예시를 받지 못해도 코스를 만들 수 있고, 휴대폰에서는 예시를 받지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  let asked = 0
+  await page.route('**/api/courses/sample/**', (route) => { asked += 1; return route.abort() })
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '코스 만들기' })).toBeEnabled()
+  expect(asked).toBe(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByText('예시 코스를 불러오지 못했습니다. 코스는 그대로 만들 수 있습니다.')).toBeVisible()
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  await expect(page.getByRole('list', { name: '일정' })).toBeVisible()
+})

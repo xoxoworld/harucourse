@@ -2,10 +2,11 @@
 
 import { Suspense, use, useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react'
 import { AREAS, type Area } from '../lib/areas'
-import { earliestStart, FIRST_START, LAST_END, MAX_LENGTH, MAX_NOTE, MIN_LENGTH, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
+import { earliestStart, FIRST_START, LAST_END, MAX_LENGTH, MAX_NOTE, MIN_LENGTH, sampleRequest, TASTE_NAMES, TASTES, TIME_STEP, type CourseRequest, type Taste } from '../lib/course-request'
 import { clock } from '../lib/course-text'
 import { AreaPicker, NextStation } from './area-picker'
 import { MustPicker } from './must-picker'
+import { Preview } from './preview'
 import type { Account } from './save-course'
 import { TasteDot } from './taste-dot'
 import { useReady } from './use-ready'
@@ -99,91 +100,94 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
   }
 
   return (
-    // 접힌 "다른 날"의 값이 틀려도 조용히 막히지 않게 검사는 서버에 맡긴다.
-    <form ref={form} className="form" noValidate onSubmit={submit}>
-      <div className="plate">
-        <NextStation area={area} step={-1} onChange={changeArea} />
-        <h1 ref={headingRef} tabIndex={-1}><span className="unseen">하루코스 </span>{area.name}</h1>
-        <NextStation area={area} step={1} onChange={changeArea} />
-      </div>
-      <p className="lead">AI가 문 연 곳만 골라 순서대로 이어 드립니다.</p>
+    <>
+      {/* 접힌 "다른 날"의 값이 틀려도 조용히 막히지 않게 검사는 서버에 맡긴다. */}
+      <form ref={form} className="form" noValidate onSubmit={submit}>
+        <div className="plate">
+          <NextStation area={area} step={-1} onChange={changeArea} />
+          <h1 ref={headingRef} tabIndex={-1}><span className="unseen">하루코스 </span>{area.name}</h1>
+          <NextStation area={area} step={1} onChange={changeArea} />
+        </div>
+        <p className="lead">AI가 문 연 곳만 골라 순서대로 이어 드립니다.</p>
 
-      <AreaPicker area={area} onChange={changeArea} />
-      <p className="hint" role="status">
-        {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
-      </p>
+        <AreaPicker area={area} onChange={changeArea} />
+        <p className="hint" role="status">
+          {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
+        </p>
 
-      <fieldset className="when">
-        <legend>언제 갈까요?</legend>
-        <div className="near-days">
-          {near.map((date, i) => (
-            <label key={date}>
-              <input type="radio" name="day" value={date} defaultChecked={date === day} onChange={changeDate} />
-              <span>{i ? weekday(date)[0] : '오늘'}{i > 0 && <span className="unseen">요일</span>}</span> <strong>{Number(date.slice(8))}<span className="unseen">일</span></strong>
+        <fieldset className="when">
+          <legend>언제 갈까요?</legend>
+          <div className="near-days">
+            {near.map((date, i) => (
+              <label key={date}>
+                <input type="radio" name="day" value={date} defaultChecked={date === day} onChange={changeDate} />
+                <span>{i ? weekday(date)[0] : '오늘'}{i > 0 && <span className="unseen">요일</span>}</span> <strong>{Number(date.slice(8))}<span className="unseen">일</span></strong>
+              </label>
+            ))}
+            <label><input type="radio" name="day" value="other" defaultChecked={day === 'other'} onChange={changeDate} />다른 날</label>
+          </div>
+          <label className="field other-day">
+            날짜
+            <input type="date" name="date" min={first} max={last} defaultValue={initial?.date ?? dayAfter(first, NEAR_DAYS)} onChange={changeDate} />
+          </label>
+          <label className="time-field">
+            <span>시작<span className="unseen">하는 시각</span></span>
+            <select name="start" value={start} onChange={(event) => setPicked({ ...picked, start: Number(event.target.value) })}>
+              {TIMES.filter((time) => time <= LAST_START && (tooLate || time >= earliest)).map((time) => <option key={time} value={time}>{clock(time)}</option>)}
+            </select>
+          </label>
+          <label className="time-field">
+            <span>끝<span className="unseen">나는 시각</span></span>
+            <select name="end" value={end} onChange={(event) => setPicked({ ...picked, end: Number(event.target.value) })}>
+              {TIMES.filter((time) => time >= start + MIN_LENGTH && time <= start + MAX_LENGTH).map((time) => <option key={time} value={time}>{clock(time)}</option>)}
+            </select>
+          </label>
+        </fieldset>
+        <p className="hint" role="status">{tooLate && TOO_LATE}</p>
+
+        <fieldset className="tastes">
+          <legend>무엇을 좋아하세요?</legend>
+          {TASTES.filter((taste) => taste !== 'popup').map((taste) => (
+            <label key={taste}>
+              <input type="checkbox" name="taste" value={taste} defaultChecked={(initial?.tastes ?? ['food', 'cafe']).includes(taste)} />
+              <TasteDot taste={taste} /><span>{TASTE_NAMES[taste]}</span>
             </label>
           ))}
-          <label><input type="radio" name="day" value="other" defaultChecked={day === 'other'} onChange={changeDate} />다른 날</label>
+          <Suspense><PopupTaste account={account} checked={initial?.tastes.includes('popup')} /></Suspense>
+        </fieldset>
+
+        {/* 화면이 준비되기 전에 펼쳤으면 서버가 보낸 것과 다르다. */}
+        <details className="details" open={!!(initial?.must?.length || initial?.note)} suppressHydrationWarning>
+          <summary><strong>더 자세히</strong> <span className="hint">꼭 갈 곳{must.length > 0 && ` ${must.length}곳`}, 바라는 점</span></summary>
+          <div>
+            <MustPicker key={area.id} areaId={area.id} ids={must} onChange={(ids) => { setMust(ids); setEmptied(false) }} />
+            <label className="field">
+              바라는 점
+              <input type="text" name="note" maxLength={MAX_NOTE} defaultValue={initial?.note} placeholder="조용한 곳 위주로" aria-describedby="note-hint" autoComplete="off" />
+            </label>
+            <p id="note-hint" className="hint">안 써도 됩니다. 개인정보를 쓰지 마세요. AI 개선에 쓰일 수 있습니다.</p>
+          </div>
+        </details>
+        <p className="hint" role="status">{emptied && '동네가 바뀌어 꼭 갈 곳을 비웠습니다.'}</p>
+
+        <div className="submit">
+          <p role="alert" className="error">{refused || error}</p>
+          <button
+            type="button" className="sample" disabled={!ready} aria-disabled={!!pending}
+            onClick={() => onSample(sampleRequest(area.id, near[1]))}
+          >
+            예시 보기
+          </button>
+          <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={!!pending}>{area.name} 코스 만들기</button>
+          <p role="status" className="hint">
+            {pending === 'make' && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
+            {pending === 'sample' && '예시 코스를 불러오고 있습니다.'}
+            {stopped && STOPPED}
+          </p>
+          {pending === 'make' && <Waiting returnTo={makeButton} onStop={onStop} />}
         </div>
-        <label className="field other-day">
-          날짜
-          <input type="date" name="date" min={first} max={last} defaultValue={initial?.date ?? dayAfter(first, NEAR_DAYS)} onChange={changeDate} />
-        </label>
-        <label className="time-field">
-          <span>시작<span className="unseen">하는 시각</span></span>
-          <select name="start" value={start} onChange={(event) => setPicked({ ...picked, start: Number(event.target.value) })}>
-            {TIMES.filter((time) => time <= LAST_START && (tooLate || time >= earliest)).map((time) => <option key={time} value={time}>{clock(time)}</option>)}
-          </select>
-        </label>
-        <label className="time-field">
-          <span>끝<span className="unseen">나는 시각</span></span>
-          <select name="end" value={end} onChange={(event) => setPicked({ ...picked, end: Number(event.target.value) })}>
-            {TIMES.filter((time) => time >= start + MIN_LENGTH && time <= start + MAX_LENGTH).map((time) => <option key={time} value={time}>{clock(time)}</option>)}
-          </select>
-        </label>
-      </fieldset>
-      <p className="hint" role="status">{tooLate && TOO_LATE}</p>
-
-      <fieldset className="tastes">
-        <legend>무엇을 좋아하세요?</legend>
-        {TASTES.filter((taste) => taste !== 'popup').map((taste) => (
-          <label key={taste}>
-            <input type="checkbox" name="taste" value={taste} defaultChecked={(initial?.tastes ?? ['food', 'cafe']).includes(taste)} />
-            <TasteDot taste={taste} /><span>{TASTE_NAMES[taste]}</span>
-          </label>
-        ))}
-        <Suspense><PopupTaste account={account} checked={initial?.tastes.includes('popup')} /></Suspense>
-      </fieldset>
-
-      {/* 화면이 준비되기 전에 펼쳤으면 서버가 보낸 것과 다르다. */}
-      <details className="details" open={!!(initial?.must?.length || initial?.note)} suppressHydrationWarning>
-        <summary><strong>더 자세히</strong> <span className="hint">꼭 갈 곳{must.length > 0 && ` ${must.length}곳`}, 바라는 점</span></summary>
-        <div>
-          <MustPicker key={area.id} areaId={area.id} ids={must} onChange={(ids) => { setMust(ids); setEmptied(false) }} />
-          <label className="field">
-            바라는 점
-            <input type="text" name="note" maxLength={MAX_NOTE} defaultValue={initial?.note} placeholder="조용한 곳 위주로" aria-describedby="note-hint" autoComplete="off" />
-          </label>
-          <p id="note-hint" className="hint">안 써도 됩니다. 개인정보를 쓰지 마세요. AI 개선에 쓰일 수 있습니다.</p>
-        </div>
-      </details>
-      <p className="hint" role="status">{emptied && '동네가 바뀌어 꼭 갈 곳을 비웠습니다.'}</p>
-
-      <div className="submit">
-        <p role="alert" className="error">{refused || error}</p>
-        <button
-          type="button" className="sample" disabled={!ready} aria-disabled={!!pending}
-          onClick={() => onSample({ areaId: area.id, date: near[1], start: 12 * 60, end: 19 * 60, tastes: ['food', 'cafe', 'culture'], note: '' })}
-        >
-          예시 보기
-        </button>
-        <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={!!pending}>{area.name} 코스 만들기</button>
-        <p role="status" className="hint">
-          {pending === 'make' && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
-          {pending === 'sample' && '예시 코스를 불러오고 있습니다.'}
-          {stopped && STOPPED}
-        </p>
-        {pending === 'make' && <Waiting returnTo={makeButton} onStop={onStop} />}
-      </div>
-    </form>
+      </form>
+      <Preview area={area} date={near[1]} onOpen={onSample} />
+    </>
   )
 }
