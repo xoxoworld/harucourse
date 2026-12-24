@@ -191,7 +191,7 @@ test('공유한 코스에는 이름과 끝나는 날만 보이고 링크는 없�
   await fakeMap(guest)
   await guest.goto(`/s/${shareId}`)
   const item = main(guest).getByRole('list', { name: '일정' }).getByRole('listitem')
-  for (const text of ['향수 팝업', '팝업', '12/28까지', '휴무일 미확인']) await expect(item).toContainText(text)
+  for (const text of ['향수 팝업', '팝업', '12/28까지', '쉬는 날을 확인하세요']) await expect(item).toContainText(text)
   expect(await guest.content()).not.toContain('brand.example')
   await guest.context().close()
 })

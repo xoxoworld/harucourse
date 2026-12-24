@@ -50,7 +50,7 @@ test('한 곳만 다른 곳으로 바꾼다', async ({ page }) => {
   await page.getByRole('button', { name: '성수연방 바꾸기' }).click()
   const option = page.getByRole('group', { name: '성수연방 대신 갈 곳' }).getByRole('button')
   await expect(option).toContainText('새 카페')
-  await expect(option).toContainText('휴무일 미확인')
+  await expect(option).toContainText('쉬는 날을 확인하세요')
   await expect(option).toContainText('약 9분')
   expect(sent).toMatchObject({ start: 720, index: 1, places: [{ placeId: '1', stayMinutes: 60 }, { placeId: '2', stayMinutes: 60 }, { placeId: '3', stayMinutes: 60 }] })
   await option.click()

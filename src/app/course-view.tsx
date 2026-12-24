@@ -5,14 +5,15 @@ import { flushSync } from 'react-dom'
 import type { Problem } from '../lib/course'
 import type { CourseRequest } from '../lib/course-request'
 import { openCourse, type Draft } from '../lib/course-draft'
-import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
+import { cannotVisit, hoursLabel, openText, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import { routeNote, withRoutes } from '../lib/real-course'
 import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
+import { CourseHead } from './course-head'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
-import { StopItem } from './stop-item'
+import { PhotoCredit, StopItem } from './stop-item'
 import { Today } from './today'
 import { useRide } from './use-ride'
 import { useRoutes } from './use-routes'
@@ -218,11 +219,23 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
 
   return (
     <article className="course">
-      <header className="result-head">
-        <h1 ref={heading} tabIndex={-1} className="sign">{courseTitle(request.areaId)}</h1>
-        <p>{dayText(request.date)}, {clock(request.start)}부터 {clock(request.end)}까지</p>
-        <button type="button" className="back" onClick={onBack}>조건 바꾸기</button>
-      </header>
+      <CourseHead ref={heading} areaId={request.areaId} date={request.date} start={request.start} end={request.end}>
+        <div className="tools">
+          <button type="button" onClick={onBack}>조건 바꾸기</button>
+          {stops.length > 0 && (
+            <>
+              {/* 하루 횟수를 쓰는 일이라 바로 하지 않고, 안내가 있는 버튼으로 데려간다. */}
+              <button type="button" onClick={() => focusOn(remakeButton.current!)}>다시 짜기</button>
+              <Suspense>
+                <SaveCourse
+                  account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
+                  onSave={save} onSignIn={signInAndSave}
+                />
+              </Suspense>
+            </>
+          )}
+        </div>
+      </CourseHead>
       <Today date={request.date} stops={shown.stops} now={madeAt} />
       {notice && <p className="notice">{notice}</p>}
 
@@ -235,6 +248,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
             onSelect={go}
           />
           <div className="plan">
+            <p className="open">{openText(shown.stops)}</p>
             <ol ref={list} className="stops" aria-label="일정">
               {shown.stops.map((stop, i) => (
                 <StopItem
@@ -259,13 +273,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
                 </StopItem>
               ))}
             </ol>
+            <PhotoCredit stops={stops} />
             <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
-            <Suspense>
-              <SaveCourse
-                account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
-                onSave={save} onSignIn={signInAndSave}
-              />
-            </Suspense>
             <div className="remake">
               <button ref={remakeButton} type="button" aria-disabled={pending || allPinned} onClick={remake}>
                 {pinned.length ? '고정한 곳만 두고 다시 짜기' : '모두 다시 짜기'}

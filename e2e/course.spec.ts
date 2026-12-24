@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clock } from '../src/lib/course-text'
 import type { CourseResult } from '../src/server/make-course'
-import { openMore, otherDay } from './course-fixture'
+import { open, openMore, otherDay } from './course-fixture'
 import { FAKE_SDK, fakeMap } from './fake-map'
 
 const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
@@ -38,10 +38,11 @@ test('조건을 고르면 일정과 안내가 시각순으로 보인다', async 
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
   await expect(items).toHaveCount(3)
   await expect(items.nth(0)).toContainText('12:00')
-  await expect(items.nth(0)).toContainText('이 시각 영업')
+  await expect(items.nth(0)).toContainText('1시간')
+  await expect(page.getByText('3곳 중 1곳은 가는 시각에 문을 엽니다.')).toBeVisible()
   await expect(items.nth(1)).toContainText('약 8분')
-  await expect(items.nth(1)).toContainText('휴무일 미확인')
-  await expect(items.nth(2)).toContainText('영업시간 미확인')
+  await expect(items.nth(1)).toContainText('쉬는 날을 확인하세요')
+  await expect(items.nth(2)).toContainText('영업시간을 확인하세요')
   await items.nth(2).locator('summary').click()
   await expect(items.nth(2).getByText('휴무일: 매주 월요일-수요일')).toBeVisible()
   await expect(page.getByText('영업시간이 맞지 않아 뺀 곳: 뚝섬미술관')).toBeVisible()
@@ -61,7 +62,7 @@ test('장소는 접혀 있고, 주의와 고정은 접혀 있어도 보인다', 
   await makeButton(page).click()
   const item = page.getByRole('list', { name: '일정' }).getByRole('listitem').nth(1)
   const pin = item.getByRole('button', { name: '성수연방 고정' })
-  await expect(item.getByText('휴무일 미확인')).toBeVisible()
+  await expect(item.getByText('쉬는 날을 확인하세요')).toBeVisible()
   await expect(pin).toBeHidden()
   await item.locator('summary').press('Enter')
   await pin.click()
@@ -70,9 +71,9 @@ test('장소는 접혀 있고, 주의와 고정은 접혀 있어도 보인다', 
   await expect(item.getByText('고정함')).toBeVisible()
 })
 
-test('펼치면 사진과 출처가 보이고, 없거나 안 열리면 자리를 비우지 않는다', async ({ page }) => {
+test('접힌 목록은 작은 사진만 받고, 펼치면 큰 사진과 출처가 보이며, 없거나 안 열리면 그렇다고 알린다', async ({ page }) => {
   await fakeMap(page)
-  const photo = (name: string) => ({ url: `https://tong.visitkorea.or.kr/${name}.jpg`, license: 'Type3' })
+  const photo = (name: string) => ({ url: `https://tong.visitkorea.or.kr/${name}_image2_1.jpg`, license: 'Type3' })
   const stops = [{ ...course.stops[0], photo: photo('tall') }, { ...course.stops[1], photo: photo('gone') }, course.stops[2]]
   const asked: string[] = []
   await page.route('https://tong.visitkorea.or.kr/**', (route) => {
@@ -86,7 +87,11 @@ test('펼치면 사진과 출처가 보이고, 없거나 안 열리면 자리를
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
   await expect(items).toHaveCount(3)
   await page.waitForLoadState('networkidle')
-  expect(asked).toEqual([])
+  // 작은 사진이 없으면 원본을 한 번 더 찾는다.
+  expect(asked.map((url) => url.split('/').at(-1)).sort()).toEqual(['gone_image2_1.jpg', 'gone_image3_1.jpg', 'tall_image3_1.jpg'])
+  await expect(items.nth(0).locator('.small')).toHaveCSS('object-fit', 'contain')
+  for (const i of [1, 2]) await expect(items.nth(i).getByText('사진 없음')).toBeVisible()
+  await expect(page.getByText('사진: 한국관광공사', { exact: true })).toBeVisible()
   for (const i of [0, 1, 2]) await items.nth(i).locator('summary').click()
   const image = items.nth(0).getByRole('img', { name: '제주국수 사진' })
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalHeight)).toBe(900)
@@ -112,7 +117,7 @@ test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 �
   expect((await box('지도')).x).toBeGreaterThanOrEqual((await box('일정')).x + (await box('일정')).width)
   await page.mouse.wheel(0, 300)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
-  expect((await box('지도')).y).toBe(16)
+  expect((await box('지도')).y).toBe(0)
   await blockMap(page)
   await page.reload()
   await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
@@ -729,4 +734,15 @@ test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를
   await expect(items.nth(1).locator('summary')).toBeFocused()
   expect(sent).toHaveLength(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
+})
+
+test('위의 다시 짜기는 횟수 안내가 있는 버튼으로 데려가기만 한다', async ({ page }) => {
+  let remade = 0
+  await page.route('**/api/courses/remake', (route) => { remade += 1; return route.abort() })
+  await open(page)
+  await expect(page.getByRole('button', { name: '모두 다시 짜기' })).not.toBeInViewport()
+  await page.getByRole('button', { name: '다시 짜기', exact: true }).click()
+  await expect(page.getByRole('button', { name: '모두 다시 짜기' })).toBeFocused()
+  await expect(page.getByText('하루 5번 중 1번을 씁니다.')).toBeInViewport()
+  expect(remade).toBe(0)
 })

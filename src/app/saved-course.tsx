@@ -1,11 +1,12 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
-import { clock, courseTitle, dayText, savedText } from '../lib/course-text'
+import { openText, savedText } from '../lib/course-text'
 import { routeNote, withRoutes } from '../lib/real-course'
 import type { SavedView } from '../server/saved-courses'
+import { CourseHead } from './course-head'
 import { CourseMap } from './course-map'
-import { StopItem } from './stop-item'
+import { PhotoCredit, StopItem } from './stop-item'
 import { Today } from './today'
 import { useRide } from './use-ride'
 import { useRoutes } from './use-routes'
@@ -24,20 +25,19 @@ export function SavedCourse({ course, now, children }: { course: Omit<SavedView,
   const go = useRide(list, selected, setSelected)
   return (
     <article className="course">
-      <header className="result-head">
-        <h1 className="sign">{courseTitle(areaId)}</h1>
-        <p>{dayText(date)}, {clock(start)}부터 {clock(end)}까지</p>
-      </header>
+      <CourseHead areaId={areaId} date={date} start={start} end={end} />
       <Today date={date} stops={shown.stops} now={now} />
       <p className="notice">{savedText(updatedAt)}</p>
       <div className="course-body">
         <CourseMap stops={stops} routes={routes} selected={selected} onSelect={go} />
         <div className="plan">
+          <p className="open">{openText(shown.stops)}</p>
           <ol ref={list} className="stops" aria-label="일정">
             {shown.stops.map((stop, i) => (
               <StopItem key={stop.placeId} stop={stop} previous={shown.stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} onSelect={() => go(i)} />
             ))}
           </ol>
+          <PhotoCredit stops={stops} />
           <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
           {children}
         </div>

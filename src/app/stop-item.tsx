@@ -1,9 +1,10 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { TASTE_NAMES } from '../lib/course-request'
-import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, reasonText, travelText, untilText } from '../lib/course-text'
+import { clock, hoursLabel, isOpen, kakaoPlaceUrl, kakaoRouteUrl, reasonText, stayText, travelText, untilText } from '../lib/course-text'
 import type { Photo } from '../server/candidates'
 import type { ShownStop } from '../lib/real-course'
 import { ReportPlace } from './report-place'
+import { TasteDot } from './taste-dot'
 
 type Props = { ref?: Ref<HTMLLIElement>; stop: ShownStop; previous?: ShownStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
 
@@ -24,6 +25,22 @@ function PlacePhoto({ title, photo }: { title: string; photo: Photo }) {
   )
 }
 
+/** 목록의 작은 사진. 관광공사가 따로 주는 작은 것을 쓰고, 없으면 원본을 쓴다. 이름이 옆에 있어 화면 낭독기에는 읽히지 않는다. */
+function SmallPhoto({ stop: { photo, taste } }: { stop: ShownStop }) {
+  const [failed, setFailed] = useState(0)
+  const src = photo && [...new Set([photo.url.replace('_image2_', '_image3_'), photo.url])][failed]
+  if (!src) return <span className="small none"><TasteDot taste={taste} />사진 없음</span>
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- next/image는 사진을 다시 압축한다
+    <img
+      key={src} className="small" ref={(el) => { if (el?.complete && !el.naturalWidth) setFailed(failed + 1) }}
+      src={src} alt="" loading="lazy" onError={() => setFailed(failed + 1)}
+    />
+  )
+}
+
+export const PhotoCredit = ({ stops }: { stops: ShownStop[] }) => stops.some(({ photo }) => photo) && <p className="hint">사진: 한국관광공사</p>
+
 export function StopItem({ ref, stop, previous, number, last, selected, pinned, onSelect, children }: Props) {
   const reason = reasonText(stop, { first: number === 1, last })
   return (
@@ -39,12 +56,13 @@ export function StopItem({ ref, stop, previous, number, last, selected, pinned, 
       {/* 순서를 옮겨도 펼친 채로 남게 여닫음은 브라우저에 맡긴다. */}
       <details className="stop-body">
         <summary>
-          <span className="time"><time>{clock(stop.start)}</time>부터 <time>{clock(stop.end)}</time>까지</span>
+          <SmallPhoto key={stop.photo?.url} stop={stop} />
+          <span className="time"><time>{clock(stop.start)}</time><span className="unseen">부터</span> <span>{stayText(stop.end - stop.start)}</span></span>
           <h2>{stop.title}</h2>
           <span className="facts">
-            <span>{TASTE_NAMES[stop.taste]}</span>
+            <span className="kind"><TasteDot taste={stop.taste} />{TASTE_NAMES[stop.taste]}</span>
             {stop.until && <span>{untilText(stop.until)}</span>}
-            <span className={stop.hours === 'open' && stop.restKnown ? 'known' : 'unsure'}>{hoursLabel(stop)}</span>
+            {!isOpen(stop) && <span className="unsure">{hoursLabel(stop)}</span>}
             {pinned && <span className="pinned">고정함</span>}
           </span>
         </summary>
