@@ -15,7 +15,7 @@ AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각�
 - 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Better Auth, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
-- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록), `docs/stage4-accuracy.md`(정확도), `docs/stage5-result.md`(긴 하루 채우기), `docs/stage6-result.md`(동네 넓히기), `docs/stage7a-result.md`(사진과 보내기), `docs/stage7b-result.md`(꼭 갈 곳), `docs/stage8a-result.md`(스크롤 코스 화면), `docs/stage8b-result.md`(실제 길찾기), `docs/stage8c-result.md`(그날 쓰는 화면)
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록), `docs/stage4-accuracy.md`(정확도), `docs/stage5-result.md`(긴 하루 채우기), `docs/stage6-result.md`(동네 넓히기), `docs/stage7a-result.md`(사진과 보내기), `docs/stage7b-result.md`(꼭 갈 곳), `docs/stage8a-result.md`(스크롤 코스 화면), `docs/stage8b-result.md`(실제 길찾기), `docs/stage8c-result.md`(그날 쓰는 화면), `docs/stage8d-result.md`(출시 점검)
 - 장소 정보와 사진 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행

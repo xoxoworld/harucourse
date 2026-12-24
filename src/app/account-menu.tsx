@@ -30,7 +30,10 @@ export function AccountMenu({ name }: { name: string | null }) {
   return (
     <>
       {name === null ? (
-        <button type="button" onClick={() => signIn(pathname)}>구글로 로그인</button>
+        <>
+          <span>만 14세 이상</span>
+          <button type="button" onClick={() => signIn(pathname)}>구글로 로그인</button>
+        </>
       ) : (
         <>
           <span className="name">{name}</span>

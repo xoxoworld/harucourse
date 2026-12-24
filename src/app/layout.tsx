@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { getAuth, getUser } from '../server/auth'
+import { CONTACT_URL } from '../lib/site'
 import { AccountMenu } from './account-menu'
 import './globals.css'
 
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <footer className="footer">
           <p>장소 정보: 한국관광공사 TourAPI</p>
           <p>이동 시간은 실제와 다를 수 있습니다. 가기 전에 영업시간을 한 번 더 확인하세요.</p>
-          <p><Link href="/privacy">개인정보 안내</Link></p>
+          <p className="links"><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보 안내</Link><a href={CONTACT_URL} target="_blank" rel="noopener">문의</a></p>
         </footer>
       </body>
     </html>

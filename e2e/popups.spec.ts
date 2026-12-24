@@ -198,5 +198,5 @@ test('공유한 코스에는 이름과 끝나는 날만 보이고 링크는 없�
 
 test('개인정보 안내에 팝업이 있다', async ({ page }) => {
   await page.goto('/privacy')
-  for (const text of ['등록한 팝업의 이름', '팝업 이름과', '등록한 팝업도 바로 지워집니다']) await expect(main(page)).toContainText(text)
+  for (const text of ['등록한 팝업의 이름', '팝업의 이름, 위치, 영업시간과', '등록한 팝업도 바로 지워집니다']) await expect(main(page)).toContainText(text)
 })
