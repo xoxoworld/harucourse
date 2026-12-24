@@ -324,6 +324,44 @@ test('핀을 누르면 목록이 부드럽게 움직이고, 동작 줄이기를 
   }
 })
 
+test('만들기 버튼은 첫 화면부터 보이고, 초점이 간 칸을 가리지 않으며, 기다리는 동안 그만두기가 보인다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', () => {})
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const inView = (name: string) => expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+  await inView('코스 만들기')
+  await page.getByRole('radio', { name: '성수' }).focus()
+  for (const label of ['날짜', '시작하는 시각', '끝나는 시각', '장소 이름', '바라는 점']) {
+    const field = page.getByLabel(label)
+    for (let i = 0; i < 12 && !(await field.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
+    await expect(field).toBeFocused()
+    const { bottom, cover } = await field.evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, cover: document.querySelector('.submit')!.getBoundingClientRect().top }))
+    expect(bottom, label).toBeLessThanOrEqual(cover)
+  }
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  await inView('그만두기')
+})
+
+test('지도는 화면의 4분의 1만 가리고, 번호와 카카오맵 링크는 44px까지 눌린다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  expect((await page.getByRole('region', { name: '지도' }).boundingBox())!.height).toBeCloseTo(844 / 4, 0)
+  const first = page.getByRole('list', { name: '일정' }).getByRole('listitem').first()
+  await first.locator('summary').click()
+  expect((await first.getByRole('link', { name: '제주국수 카카오맵에서 보기' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  const reach = await first.getByRole('button', { name: '1번 제주국수' }).evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+    return [[x - 21.5, y], [x + 21.5, y], [x, y - 21.5], [x, y + 21.5]].map(([px, py]) => document.elementFromPoint(px, py) === el)
+  })
+  expect(reach).toEqual([true, true, true, true])
+})
+
 test('첫 화면에서 AI가 짠다고 알리고, 바닥글 링크는 누르기 쉽다', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.lead')).toContainText('AI가')

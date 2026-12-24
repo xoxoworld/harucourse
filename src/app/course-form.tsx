@@ -136,13 +136,15 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
       </label>
       <p id="note-hint" className="hint">안 써도 됩니다. 개인정보를 쓰지 마세요. AI 개선에 쓰일 수 있습니다.</p>
 
-      <p role="alert" className="error">{refused || error}</p>
-      <button ref={makeButton} type="submit" className="make" aria-disabled={pending}>코스 만들기</button>
-      <p role="status" className="hint">
-        {pending && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
-        {stopped && STOPPED}
-      </p>
-      {pending && <Waiting returnTo={makeButton} onStop={onStop} />}
+      <div className="submit">
+        <p role="alert" className="error">{refused || error}</p>
+        <button ref={makeButton} type="submit" className="make" aria-disabled={pending}>코스 만들기</button>
+        <p role="status" className="hint">
+          {pending && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
+          {stopped && STOPPED}
+        </p>
+        {pending && <Waiting returnTo={makeButton} onStop={onStop} />}
+      </div>
     </form>
   )
 }
