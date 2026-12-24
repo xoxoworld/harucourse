@@ -16,9 +16,11 @@ async function Courses() {
   const courses = await listCourses(user.id)
   if (!courses.length) return <p>저장한 코스가 없습니다.</p>
   const today = dateRange(new Date()).first
+  // 나머지는 최근에 고친 순서 그대로 둔다.
+  const ordered = [...courses.filter(({ date }) => date === today), ...courses.filter(({ date }) => date !== today)]
   return (
     <ul className="saved-list">
-      {courses.map(({ id, areaId, date, start, end, stops, shareId }) => (
+      {ordered.map(({ id, areaId, date, start, end, stops, shareId }) => (
         <li key={id}>
           <Link href={`/courses/${id}`}>
             <h2>{courseTitle(areaId)}</h2>

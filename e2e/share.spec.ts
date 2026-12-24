@@ -39,14 +39,16 @@ test('내 코스: 로그인 전, 비어 있을 때, 목록', async ({ page }) =>
   await expect(page).toHaveURL(`/courses/${id}`)
 })
 
-test('내 코스 목록에서 오늘 코스에만 오늘이라고 표시한다', async ({ page }) => {
+test('내 코스 목록에서 오늘 코스가 맨 위에 오고, 거기에만 오늘이라고 표시한다', async ({ page }) => {
   const [id] = await owner(page, 2)
   await db.savedCourse.update({ where: { id }, data: { date: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) } })
   await db.savedCourse.updateMany({ where: { id: { not: id }, areaId: 'hongdae' }, data: { date: '2026-01-04' } })
   await page.goto('/courses')
   const items = page.getByRole('main').getByRole('listitem')
-  await expect(items.filter({ hasText: '성수 하루코스' }).getByText('오늘', { exact: true })).toBeVisible()
-  await expect(items.filter({ hasText: '홍대 하루코스' })).toBeVisible()
+  // 홍대를 더 늦게 고쳤어도 오늘 코스가 먼저다.
+  await expect(items.nth(0)).toContainText('성수 하루코스')
+  await expect(items.nth(0).getByText('오늘', { exact: true })).toBeVisible()
+  await expect(items.nth(1)).toContainText('홍대 하루코스')
   await expect(page.getByText('오늘', { exact: true })).toHaveCount(1)
   expect(await fits(page)).toBe(true)
 })
