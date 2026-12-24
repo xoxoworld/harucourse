@@ -113,7 +113,6 @@ test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 �
   expect((await box('지도')).y).toBe(16)
   await blockMap(page)
   await page.reload()
-  await makeButton(page).click()
   await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
   await expect(page.getByRole('heading', { name: '가게0' })).toBeVisible()
 })
@@ -294,7 +293,6 @@ test('다시 맞출 수 없으면 빠듯한 구간을 알리고, 길을 받지 �
   await page.unroute('**/api/courses/routes')
   await routes(page, { message: '' }, 503)
   await page.reload()
-  await makeButton(page).click()
   await expect(list.locator('.leg').first()).toContainText('약')
   await expect(page.getByText('이동 시간은 거리로 어림한 값입니다.')).toBeVisible()
 })
@@ -476,6 +474,7 @@ test('핀을 누르면 목록이 부드럽게 움직이고, 동작 줄이기를 
   for (const [reducedMotion, smooth] of [['no-preference', true], ['reduce', false]] as const) {
     await page.emulateMedia({ reducedMotion })
     await page.goto('/')
+    if (!smooth) await page.getByRole('button', { name: '조건 바꾸기' }).click()
     await makeButton(page).click()
     await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeFocused()
     await page.evaluate(() => {

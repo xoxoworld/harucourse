@@ -10,9 +10,10 @@ export const openCourse: { current: Draft | null } = { current: null }
 const KEY = 'harucourse:draft'
 /** Draft의 모양을 바꾸면 올린다. */
 const VERSION = 2
-const HOUR = 3_600_000
+/** 그날 코스를 다니는 동안 */
+const KEPT_MS = 12 * 3_600_000
 
-/** 구글에 다녀오는 동안 이 탭에만 둔다. 브라우저가 막았으면 false. */
+/** 구글이나 카카오맵에 다녀오는 동안 이 탭에만 둔다. 브라우저가 막았으면 false. */
 export function keepDraft(storage: () => Storage, draft: Draft, now: number): boolean {
   try {
     storage().setItem(KEY, JSON.stringify({ version: VERSION, keptAt: now, draft }))
@@ -27,7 +28,7 @@ export function takeDraft(storage: () => Storage, now: number): Draft | null {
     const text = storage().getItem(KEY)
     storage().removeItem(KEY)
     const kept = JSON.parse(text ?? 'null')
-    return kept?.version === VERSION && now - kept.keptAt <= HOUR && Array.isArray(kept.draft?.course?.stops) ? kept.draft : null
+    return kept?.version === VERSION && now - kept.keptAt <= KEPT_MS && Array.isArray(kept.draft?.course?.stops) ? kept.draft : null
   } catch {
     return null
   }

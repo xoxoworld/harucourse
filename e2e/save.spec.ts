@@ -53,7 +53,9 @@ test('로그인하고 돌아오면 고친 순서 그대로 한 번만 저장된�
   await expect(page).toHaveURL('/')
   expect(sent.map(({ places }) => places.map(({ placeId }) => placeId))).toEqual([['2', '1', '3']])
   await page.reload()
-  await expect(page.getByRole('button', { name: '코스 만들기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '내 코스에서 보기' })).toBeVisible()
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(save(page)).toHaveCount(0)
   expect(sent).toHaveLength(1)
 })
 
@@ -265,4 +267,14 @@ test('위쪽 버튼으로 로그인하다 취소하면 알려 주고 주소를 �
     await expect(menu.getByRole('status')).toHaveText('로그인하지 못했습니다. 다시 하려면 버튼을 눌러 주세요.')
     await expect(page).toHaveURL(path)
   }
+})
+
+test('저장하지 않은 코스도 새로고침하면 그대로 나오고, 조건을 바꾸러 돌아간 뒤에는 나오지 않는다', async ({ page }) => {
+  const items = await open(page)
+  await page.reload()
+  await expect(items).toHaveCount(3)
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '코스 만들기' })).toBeVisible()
+  await expect(items).toHaveCount(0)
 })

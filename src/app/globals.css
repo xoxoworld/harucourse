@@ -51,6 +51,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-bottom: 1.5rem; }
 .save button { flex: 1; min-height: 3.5rem; padding: 0 1rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
 .save button[aria-disabled='true'] { background: var(--muted); cursor: progress; }
+.save p { flex-basis: 100%; }
 .save a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .page .saved-list { list-style: none; display: grid; gap: 1rem; padding: 0.5rem 0; }
 .page .saved-list a { display: grid; padding: 0.875rem 1rem; border-left: 0.5rem solid var(--line); background: var(--platform); text-decoration: none; }

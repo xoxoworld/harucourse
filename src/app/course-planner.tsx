@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { takeDraft, type Draft } from '../lib/course-draft'
+import { keepDraft, openCourse, takeDraft, type Draft } from '../lib/course-draft'
 import type { CourseRequest } from '../lib/course-request'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
@@ -37,6 +37,16 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     const drop = (event: PageTransitionEvent) => { if (event.persisted) takeDraft(() => window.sessionStorage, Date.now()) }
     window.addEventListener('pageshow', drop)
     return () => window.removeEventListener('pageshow', drop)
+  }, [])
+
+  // 길찾기로 카카오맵에 다녀오는 사이 휴대폰이 탭을 비우기도 한다. 가려질 때 맡기고, 살아서 돌아오면 버린다.
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === 'visible') takeDraft(() => window.sessionStorage, Date.now())
+      else if (openCourse.current) keepDraft(() => window.sessionStorage, openCourse.current, Date.now())
+    }
+    document.addEventListener('visibilitychange', away)
+    return () => document.removeEventListener('visibilitychange', away)
   }, [])
 
   async function make(request: CourseRequest) {
