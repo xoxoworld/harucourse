@@ -1,4 +1,4 @@
-/** "정보가 달라요"로 모인 알림을 많은 순서로 보여 준다. 읽기만 한다. 실행: npm run reports */
+/** "정보가 달라요"로 모인 알림을 많은 순서로 보여 준다. 읽기만 한다. 한 사람이 여러 번 알릴 수 있어 횟수는 사람 수가 아니다. 실행: npm run reports */
 import { REPORT_KINDS, type ReportKind } from '../src/lib/report'
 import { db } from '../src/server/db'
 

@@ -149,7 +149,7 @@ model Popup {
   @@map("popups")
 }
 
-/// "정보가 달라요"로 받은 횟수. 장소 표는 통째로 바뀌므로 잇지 않는다. 누가 알렸는지는 남기지 않는다.
+/// "정보가 달라요"로 받은 횟수. 장소 표는 통째로 바뀌므로 잇지 않는다. 계정이나 IP와도 잇지 않는다.
 model PlaceReport {
   placeId String   @map("place_id")
   /// closed, hours, location

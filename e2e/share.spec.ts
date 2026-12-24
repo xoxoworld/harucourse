@@ -86,6 +86,8 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })).toBeVisible()
   await expect(main).toContainText('1월 3일에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.')
   for (const name of [/앞으로$/, /바꾸기$/, /고정$/, /저장/, /삭제/, /공유/]) await expect(main.getByRole('button', { name })).toHaveCount(0)
+  await main.locator('summary').first().click()
+  await expect(main.getByRole('button', { name: '제주국수 정보가 달라요' })).toBeVisible()
   expect(await guest.content()).not.toContain('실명')
   await expect(guest.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
   expect(await fits(guest)).toBe(true)

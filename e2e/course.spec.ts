@@ -700,5 +700,24 @@ test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를
   await expect(open).toBeFocused()
   expect(sent).toEqual([{ placeId: first.placeId, kind: 'hours' }, { placeId: first.placeId, kind: 'closed' }])
   await expect(items.nth(1).getByRole('button', { name: /정보가 달라요/ })).toHaveCount(0)
+
+  // 답을 기다리는 동안에는 닫히거나 두 번 보내지 않고, 그 사이 옮긴 초점을 빼앗지 않는다.
+  let answer = () => {}
+  await page.route('**/api/reports', async (route) => {
+    sent.push(route.request().postDataJSON())
+    await new Promise<void>((resolve) => { answer = resolve })
+    await route.fulfill({ status: 204 })
+  })
+  await open.click()
+  await items.nth(0).getByRole('button', { name: '위치가 달라요' }).click()
+  await expect(items.nth(0)).toContainText('보내고 있습니다.')
+  await open.click({ force: true })
+  await items.nth(0).getByRole('button', { name: '문을 닫았어요' }).click({ force: true })
+  await items.nth(1).locator('summary').focus()
+  await expect.poll(() => sent.length).toBe(3)
+  answer()
+  await expect(items.nth(0)).toContainText('알려 주셔서 고맙습니다.')
+  await expect(items.nth(1).locator('summary')).toBeFocused()
+  expect(sent).toHaveLength(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
 })

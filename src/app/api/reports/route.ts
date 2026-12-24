@@ -4,7 +4,7 @@ import { clientIp, personKey, takeUsage } from '../../../server/usage'
 
 const PER_PERSON = 10
 
-/** 누가 알렸는지는 남기지 않고 장소와 까닭마다 횟수만 센다. */
+/** 계정이나 IP와 잇지 않고 장소와 까닭마다 횟수만 센다. */
 export async function POST(request: Request) {
   const now = new Date()
   const parsed = reportSchema.safeParse(await request.json().catch(() => null))
