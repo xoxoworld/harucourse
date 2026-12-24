@@ -14,6 +14,7 @@ const text = IBM_Plex_Sans_KR({ weight: ['400', '600'], preload: false, variable
 export const metadata: Metadata = {
   title: '하루코스',
   description: '동네와 시간을 고르면 갈 수 있는 순서로 서울 하루 코스를 짜 줍니다',
+  openGraph: { type: 'website', siteName: '하루코스', locale: 'ko_KR' },
 }
 
 async function Account() {
