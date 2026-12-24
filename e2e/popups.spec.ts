@@ -154,6 +154,7 @@ test('고치고, 두 번 눌러 삭제한다. 끝난 것도 목록에 남고 남
   await items(page).nth(0).getByRole('link', { name: '새 이름', exact: true }).click()
   await page.getByRole('button', { name: '삭제', exact: true }).click()
   await expect(page.getByRole('button', { name: '그만두기' })).toBeFocused()
+  await expect(page.getByText('삭제하면 되돌릴 수 없습니다.')).toBeVisible()
   await page.getByRole('button', { name: '팝업 삭제' }).click()
   await expect(page).toHaveURL('/popups')
   await expect(items(page)).toHaveCount(1)

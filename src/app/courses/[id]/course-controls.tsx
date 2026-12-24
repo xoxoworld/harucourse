@@ -69,10 +69,11 @@ export function CourseControls({ id, shareId: first }: { id: string; shareId: st
         <button ref={shareButton} type="button" onClick={() => share(true)}>공유 링크 만들기</button>
       )}
       {asking ? (
-        <p>
-          <button type="button" onClick={remove}>코스 삭제</button>
+        <div className="danger">
+          <p id="delete-warning">{shareId && '공유한 주소로도 볼 수 없게 됩니다. '}삭제하면 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby="delete-warning" onClick={remove}>코스 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
-        </p>
+        </div>
       ) : (
         <button type="button" onClick={() => setAsking(true)}>삭제</button>
       )}

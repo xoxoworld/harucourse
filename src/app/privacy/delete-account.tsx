@@ -19,8 +19,8 @@ export function DeleteAccount() {
     <div className="danger">
       {asking ? (
         <>
-          <p>저장한 코스와 공유 링크, 등록한 팝업도 모두 없어지고 되돌릴 수 없습니다.</p>
-          <button type="button" onClick={remove}>모두 지우고 탈퇴</button>
+          <p id="delete-warning">저장한 코스와 공유 링크, 등록한 팝업도 모두 없어지고 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby="delete-warning" onClick={remove}>모두 지우고 탈퇴</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
         </>
       ) : (

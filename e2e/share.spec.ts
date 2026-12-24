@@ -91,6 +91,7 @@ test('두 번 눌러 삭제하고, 남의 코스는 없는 코스로 보인다',
   const [id, other] = await owner(page, 2)
   await page.goto(`/courses/${id}`)
   await page.getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(page.getByText('삭제하면 되돌릴 수 없습니다.')).toBeVisible()
   await page.getByRole('button', { name: '코스 삭제' }).click()
   await expect(page).toHaveURL('/courses')
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)

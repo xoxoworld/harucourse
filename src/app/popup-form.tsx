@@ -86,10 +86,11 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
       <p role="alert" className="error">{error}</p>
       <button type="submit" className="make">{popup ? '저장' : '등록'}</button>
       {popup && (asking ? (
-        <p className="danger">
-          <button type="button" onClick={() => send('DELETE')}>팝업 삭제</button>
+        <div className="danger">
+          <p id="delete-warning">삭제하면 되돌릴 수 없습니다.</p>
+          <button type="button" className="destroy" aria-describedby="delete-warning" onClick={() => send('DELETE')}>팝업 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
-        </p>
+        </div>
       ) : (
         <p className="danger"><button type="button" onClick={() => setAsking(true)}>삭제</button></p>
       ))}

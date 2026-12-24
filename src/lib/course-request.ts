@@ -10,8 +10,8 @@ export const LAST_END = 24 * 60
 export const TIME_STEP = 30
 export const MAX_DAYS_AHEAD = 90
 export const MAX_NOTE = 100
-const MIN_LENGTH = 3 * 60
-const MAX_LENGTH = 12 * 60
+export const MIN_LENGTH = 3 * 60
+export const MAX_LENGTH = 12 * 60
 
 /** 시각은 0시부터 지난 분 */
 export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string }
