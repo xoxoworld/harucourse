@@ -1,6 +1,6 @@
 /**
- * 꼭 갈 곳 1~3곳을 넣은 코스를 실제 AI로 20번 짜고 채점한다. 이미 잰 조건은 다시 묻지 않는다.
- * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-must.mts [기록 이름]
+ * 꼭 갈 곳 1~3곳을 넣은 코스를 실제 AI로 20번 짜고 채점한다. 이미 잰 조건은 다시 묻지 않는다. 첫 번호를 20, 40으로 바꾸면 겹치지 않는 새 조건이다.
+ * 실행: npx tsx --env-file=.env --env-file=.env.local scripts/measure-must.mts [기록 이름] [첫 번호]
  */
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -14,6 +14,7 @@ import { model } from './ask-model'
 import { checkStops, type Ask } from './score'
 
 const COUNT = 20
+const FIRST = Number(process.argv[3] ?? 0)
 const DATES = ['2027-01-04', '2027-01-09', '2027-01-10', '2027-03-01'] // 월, 토, 일, 공휴일
 const HOURS = [[12, 19], [10, 16], [11, 21], [14, 20], [17, 22]]
 const TASTES: Taste[][] = [['food', 'cafe'], ['shopping', 'food'], ['culture', 'food', 'cafe']]
@@ -41,7 +42,7 @@ const entries = existsSync(FILE) ? readFileSync(FILE, 'utf8').split('\n').filter
 const helium = model('gemini-helium', 12_500, 12_000)
 const flash = model('gemini-3.5-flash-lite', 4_500)
 
-for (let index = 0; index < COUNT; index++) {
+for (let index = FIRST; index < FIRST + COUNT; index++) {
   if (entries.some((entry) => entry.index === index)) continue
   const [start, end] = HOURS[index % HOURS.length]
   const request: CourseRequest = {

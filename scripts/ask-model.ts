@@ -5,9 +5,10 @@ import type { Ask } from './score'
 export function model(name: string, intervalMs: number, timeout?: number) {
   const gemini = createGemini(process.env.GEMINI_API_KEY!, name, timeout)
   let next = 0
+  let interval = intervalMs
   return (asks: Ask[]): AskAi => async (prompt) => {
     const at = Math.max(Date.now(), next)
-    next = at + intervalMs
+    next = at + interval
     await new Promise((resolve) => setTimeout(resolve, at - Date.now()))
     const ask: Ask = { model: name, input: prompt.input, seconds: 0 }
     asks.push(ask)
@@ -16,6 +17,7 @@ export function model(name: string, intervalMs: number, timeout?: number) {
       return (ask.picks = await gemini(prompt))
     } catch (error) {
       ask.error = error instanceof Error ? error.message : String(error)
+      if (/per day/.test(ask.error)) next = interval = 0 // 하루 한도가 차면 바로 거절되므로 간격이 필요 없다
       throw error
     } finally {
       ask.seconds = (Date.now() - started) / 1000
