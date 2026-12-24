@@ -66,6 +66,16 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url)
   expect(await fits(page)).toBe(true)
 
+  // 카카오톡이 링크를 읽을 때처럼 부른다. 화면을 그리지 않고 head만 본다.
+  const preview = async () => (await (await page.request.get(url, { headers: { 'user-agent': 'facebookexternalhit/1.1; kakaotalk-scrap/1.0' } })).text()).split('</head>')[0]
+  const head = await preview()
+  expect(head).toContain('property="og:title" content="성수 하루코스"')
+  expect(head).toContain('property="og:description" content="2027년 1월 4일 월요일, 12:00부터 19:00까지 3곳을 갑니다"')
+  expect(head).not.toContain('제주국수')
+  const image = head.match(/property="og:image" content="([^"]+)"/)![1]
+  expect(new URL(image).pathname).toBe('/og/seongsu.png')
+  expect((await page.request.get(new URL(image).pathname)).headers()['content-type']).toBe('image/png')
+
   const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   await fakeMap(guest)
   await guest.goto(url)
@@ -82,6 +92,7 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
 
   await page.getByRole('button', { name: '공유 끄기' }).click()
   await expect(page.getByRole('button', { name: '공유 링크 만들기' })).toBeVisible()
+  expect(await preview()).not.toMatch(/성수|1월 4일|seongsu/)
   for (const gone of [url, url.replace(/[^/]+$/, 'x')]) {
     await guest.goto(gone)
     await expect(main).toContainText('공유가 끝났거나 없는 코스입니다.')
