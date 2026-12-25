@@ -6,7 +6,7 @@ import { Suspense } from 'react'
 import { getAuth, getUser } from '../server/auth'
 import { CONTACT_URL } from '../lib/site'
 import { AccountMenu } from './account-menu'
-import { HomeLink, MainMenu } from './main-menu'
+import { HashLink, HomeLink, MainMenu } from './main-menu'
 import './globals.css'
 
 // 한글 글꼴은 조각이 많아 미리 불러오지 않는다.
@@ -52,7 +52,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="ko" className={`${sign.variable} ${text.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: FOLLOW_TEXT_SIZE }} /></head>
       <body>
-        <a href="#content" className="skip">본문 바로가기</a>
+        <HashLink href="#content" className="skip">본문 바로가기</HashLink>
         <header className="bar">
           <HomeLink className="logo">하루코스</HomeLink>
           {/* 주소를 읽어야 지금 화면을 표시할 수 있다. */}

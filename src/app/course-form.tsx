@@ -74,6 +74,8 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
     const watch = new ResizeObserver(() => {
       const height = panel.current?.offsetHeight
       root.setProperty('--panel', height ? `${height}px` : '')
+      // Enter로 만들면 초점은 쓰던 칸에 있고 판만 높아진다.
+      form.current?.querySelector(':focus:not(.submit *)')?.scrollIntoView({ block: 'nearest' })
     })
     watch.observe(panel.current!)
     return () => { watch.disconnect(); root.removeProperty('--panel') }
@@ -133,7 +135,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
             {near.map((date, i) => (
               <label key={date}>
                 <input type="radio" name="day" value={date} defaultChecked={date === day} onChange={changeDate} />
-                <span>{i ? weekday(date)[0] : '오늘'}{i > 0 && <span className="unseen">요일</span>}</span> <strong>{Number(date.slice(8))}<span className="unseen">일</span></strong>
+                <span><span>{i ? weekday(date)[0] : '오늘'}</span>{i > 0 && <span className="unseen">요일</span>}</span> <strong>{Number(date.slice(8))}<span className="unseen">일</span></strong>
               </label>
             ))}
             <label><input type="radio" name="day" value="other" defaultChecked={day === 'other'} onChange={changeDate} />다른 날</label>

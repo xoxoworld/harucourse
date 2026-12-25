@@ -25,6 +25,13 @@ export function AccountMenu({ name }: { name: string | null }) {
     setSaid('로그인하지 못했습니다. 다시 하려면 버튼을 눌러 주세요.')
   }, [])
 
+  // 창을 연 채 뒤로 가면 앞 화면이 창 뒤에 막힌다.
+  useEffect(() => {
+    const close = () => ask.current?.close()
+    window.addEventListener('popstate', close)
+    return () => window.removeEventListener('popstate', close)
+  }, [])
+
   function open() {
     ask.current!.showModal()
     // 그냥 두면 글 속의 링크로 가서 앞의 글을 읽어 주지 않는다.

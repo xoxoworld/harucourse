@@ -155,6 +155,8 @@ test('노선은 네 역마다 꺾여 이어진다', async ({ page }) => {
 })
 
 test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
+  // 움직이는 스크롤에 마우스가 끼어들면 고른 곳이 바뀔 수 있다.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
@@ -163,6 +165,11 @@ test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
   const list = page.getByRole('list', { name: '일정' })
   await map.getByRole('button', { name: '2번 성수연방' }).click()
   await expect(list.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'true')
+  // 마우스를 올려도 고른 장소의 노선색 밑줄이 남는다.
+  const picked = list.locator('[data-selected=true] h2')
+  const line = await picked.evaluate((el) => getComputedStyle(el).textDecoration)
+  await picked.hover()
+  expect(await picked.evaluate((el) => getComputedStyle(el).textDecoration)).toBe(line)
   await list.getByRole('button', { name: '1번 제주국수' }).click()
   await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
   await expect(map.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'false')
@@ -559,6 +566,15 @@ test('만들기 버튼은 첫 화면부터 보이고, 초점이 간 칸을 가�
   }
   const fields = ['날짜', '시작하는 시각', '끝나는 시각', '카페', '장소 이름', '바라는 점']
   for (const label of fields) await reach(label)
+  // 판 바로 위에 있는 칸에서 Enter로 만든다. 판이 높아져도 그 칸은 위에 남는다.
+  await page.getByLabel('바라는 점').evaluate((el) => el.scrollIntoView({ block: 'end' }))
+  await page.keyboard.press('Enter')
+  await inView('그만두기')
+  await expect.poll(() => page.evaluate(() => {
+    const { top, bottom } = document.activeElement!.getBoundingClientRect()
+    return top >= 0 && bottom <= document.querySelector('.submit')!.getBoundingClientRect().top
+  })).toBe(true)
+  await page.getByRole('button', { name: '그만두기' }).click()
   await page.evaluate(() => scrollTo(0, 0))
   await page.getByRole('button', { name: '코스 만들기' }).click()
   await inView('그만두기')

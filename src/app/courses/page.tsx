@@ -25,7 +25,7 @@ async function Courses() {
           <li key={id}>
             <Link href={`/courses/${id}`}>
               <h2>{courseTitle(areaId)}</h2>
-              <span>{date === today && <><strong>오늘</strong> </>}<span>{`${dayText(date)}, ${clock(start)}부터 ${clock(end)}까지${shareId ? ', 공유 중' : ''}`}</span></span>
+              <span>{date === today && <strong>오늘</strong>} <span>{`${dayText(date)}, ${clock(start)}부터 ${clock(end)}까지${shareId ? ', 공유 중' : ''}`}</span></span>
               <span>{stops.map(({ title }) => title).join(', ')}</span>
             </Link>
           </li>

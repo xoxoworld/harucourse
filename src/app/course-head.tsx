@@ -9,8 +9,8 @@ export function CourseHead({ ref, areaId, date, start, end, children }: Props) {
   return (
     <header className="result-head">
       <div className="plate made">
-        <h1 ref={ref} tabIndex={-1}>{AREAS.find(({ id }) => id === areaId)!.name}<span className="unseen"> 하루코스</span></h1>
-        <p>{dayText(date)}<br />{clock(start)}부터 {clock(end)}까지</p>
+        <h1 ref={ref} tabIndex={-1}><span>{AREAS.find(({ id }) => id === areaId)!.name}</span><span className="unseen"> 하루코스</span></h1>
+        <p><span>{dayText(date)}</span><br /><span>{`${clock(start)}부터 ${clock(end)}까지`}</span></p>
       </div>
       {children}
     </header>

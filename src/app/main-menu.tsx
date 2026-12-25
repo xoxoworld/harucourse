@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { HOME_AGAIN } from '../lib/go-home'
 
 const MENU = [
@@ -14,6 +14,14 @@ const MENU = [
 export function HomeLink({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-current'?: 'page' }) {
   // 새 탭으로 열 때는 onNavigate가 불리지 않아 보던 코스가 남는다.
   return <Link href="/" className={className} {...rest} onNavigate={() => { if (location.pathname === '/') window.dispatchEvent(new Event(HOME_AGAIN)) }}>{children}</Link>
+}
+
+/** 같은 화면 안으로 가는 링크. 이때 브라우저가 만드는 방문 기록에는 Next의 상태가 없어, 다른 화면에서 그리로 돌아오면 주소만 바뀐다. 누르기 전의 상태를 옮겨 적는다. */
+export function HashLink(props: ComponentProps<'a'>) {
+  return <a {...props} onClick={() => {
+    const { state } = window.history
+    window.addEventListener('popstate', () => { if (!window.history.state) window.history.replaceState(state, '') }, { once: true })
+  }} />
 }
 
 /** 휴대폰에서는 화면 아래에 붙고, 넓은 화면에서는 로고 옆에 놓인다. */

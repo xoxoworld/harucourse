@@ -1,3 +1,5 @@
+import { HashLink } from './main-menu'
+
 /** 소개에 쓰는 지어낸 예시. 시각이 없으면 지나치는 곳이다. */
 const EXAMPLE = [
   { name: '작은 미술관', time: '12:00', note: '이 시각 영업' },
@@ -27,7 +29,7 @@ export function Story() {
           <li><strong>닫는 곳은 뺍니다.</strong> 쉬는 날과 영업시간을 보고, 모르면 모른다고 적습니다.</li>
           <li><strong>갈 수 있는 순서로 잇습니다.</strong> 머무는 시간과 이동 시간까지 맞춥니다.</li>
         </ol>
-        <a className="make" href="#make">코스 만들기</a>
+        <HashLink className="make" href="#make">코스 만들기</HashLink>
       </div>
     </section>
   )

@@ -36,6 +36,16 @@ test('로그인 창이 열려 있으면 초점도 스크롤도 뒤 화면으로 
   await expect(dialog).toBeHidden()
 })
 
+test('로그인 창을 연 채 뒤로 가면 창이 닫힌다', async ({ page }) => {
+  await page.goto('/terms')
+  await page.getByRole('link', { name: '하루코스', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await openLogin(page)
+  await page.goBack()
+  await expect(page).toHaveURL('/terms')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('화면이 준비되기 전에도 로그인 창이 열리고 닫힌다', async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })

@@ -38,6 +38,21 @@ test('Tab을 처음 누르면 본문 바로가기가 나오고, 누르면 메뉴
   }
 })
 
+test('화면 안의 링크를 쓴 뒤 다른 화면에 다녀와도 앞 화면으로 돌아온다', async ({ page }) => {
+  const courses = page.getByRole('heading', { level: 1, name: '내 코스' })
+  for (const name of ['본문 바로가기', '코스 만들기']) {
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('link', { name, exact: true }).press('Enter')
+    await expect(page).toHaveURL(/\/#/)
+    await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: '내 코스' }).click()
+    await expect(courses).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('.form')).toBeVisible()
+    await expect(courses).toBeHidden()
+  }
+})
+
 test('새 창으로 열리는 링크는 그렇다고 알린다', async ({ page }) => {
   await open(page)
   const links = page.locator('a[target=_blank]')
