@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { groupPins, pinText } from '../lib/group-pins'
 import type { PlannedStop } from '../server/plan-course'
-import { loadSdk, type KakaoMap, type LatLng, type Overlay } from './kakao-sdk'
+import { loadSdk, type KakaoMap, type Overlay } from './kakao-sdk'
 
 const LINE_COLOR = '#c4005a'
 /** .node의 지름. 글자를 키우면 핀도 커진다. */
@@ -13,16 +13,20 @@ type Props = { stops: PlannedStop[]; selected: number | null; onSelect: (index: 
 
 export function CourseMap({ stops, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null)
-  const drawn = useRef<{ map: KakaoMap; positions: LatLng[]; mark: (selected: number | null) => void } | null>(null)
+  const drawn = useRef<{ map: KakaoMap; show: (selected: number | null) => void; mark: (selected: number | null) => void } | null>(null)
   const latest = useRef({ selected, onSelect })
   const [failed, setFailed] = useState(false)
   const [ready, setReady] = useState(false)
   const [pressed, setPressed] = useState<number | null>(null)
+  // 스크롤로 다시 지나갈 때는 알리지 않는다.
+  if (pressed !== null && pressed !== selected) setPressed(null)
 
   useEffect(() => { latest.current = { selected, onSelect } })
 
   useEffect(() => {
     let left = false
+    // 휴대폰을 눕히거나 창을 넓히면 새 크기에 모든 핀이 보이게 맞춘다.
+    const resized = new ResizeObserver(() => { drawn.current?.map.relayout(); drawn.current?.show(null) })
     const el = box.current!
     loadSdk().then((maps) => {
       if (left) return
@@ -30,7 +34,12 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
       const map = new maps.Map(el, { center: positions[0], level: 4 })
       const bounds = new maps.LatLngBounds()
       positions.forEach((position) => bounds.extend(position))
-      map.setBounds(bounds)
+      const show = (chosen: number | null) => {
+        if (chosen === null) map.setBounds(bounds)
+        else if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) map.setCenter(positions[chosen])
+        else map.panTo(positions[chosen])
+      }
+      show(null)
       new maps.Polyline({ map, path: positions, strokeWeight: 5, strokeColor: LINE_COLOR, strokeOpacity: 0.9 })
       let pins: { group: number[]; button: HTMLButtonElement; overlay: Overlay }[] = []
       const mark = (chosen: number | null) => pins.forEach(({ group, button }) => button.setAttribute('aria-pressed', String(chosen !== null && group.includes(chosen))))
@@ -58,11 +67,13 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
       }
       drawPins()
       maps.event.addListener(map, 'zoom_changed', drawPins)
-      drawn.current = { map, positions, mark }
+      drawn.current = { map, show, mark }
+      resized.observe(el)
       setReady(true)
     }).catch(() => { if (!left) setFailed(true) })
     return () => {
       left = true
+      resized.disconnect()
       drawn.current = null
       el.replaceChildren()
     }
@@ -71,7 +82,7 @@ export function CourseMap({ stops, selected, onSelect }: Props) {
   useEffect(() => {
     if (!drawn.current) return
     drawn.current.mark(selected)
-    if (selected !== null) drawn.current.map.panTo(drawn.current.positions[selected])
+    drawn.current.show(selected)
   }, [selected, ready])
 
   if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>

@@ -11,7 +11,8 @@ import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
-import { showStop, StopItem } from './stop-item'
+import { StopItem } from './stop-item'
+import { useRide } from './use-ride'
 import { useGoogleSignIn } from './use-google-sign-in'
 import { STOPPED, Waiting } from './waiting'
 
@@ -51,6 +52,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const [selected, setSelected] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const items = useRef<(HTMLLIElement | null)[]>([])
+  const list = useRef<HTMLOListElement>(null)
+  const go = useRide(list, selected, setSelected)
   useEffect(() => heading.current?.focus(), [])
 
   const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
@@ -219,17 +222,14 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
           <CourseMap
             stops={stops}
             selected={selected}
-            onSelect={(index) => {
-              setSelected(index)
-              showStop(items.current[index])
-            }}
+            onSelect={go}
           />
           <div className="plan">
-            <ol className="stops" aria-label="일정">
+            <ol ref={list} className="stops" aria-label="일정">
               {stops.map((stop, i) => (
                 <StopItem
                   key={stop.placeId} ref={(el) => { items.current[i] = el }}
-                  stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} pinned={pinned.includes(stop.placeId)} onSelect={() => setSelected(i)}
+                  stop={stop} previous={stops[i - 1]} number={i + 1} last={i === stops.length - 1} selected={selected === i} pinned={pinned.includes(stop.placeId)} onSelect={() => go(i)}
                 >
                   <p className="edit">
                     <button type="button" className="move" disabled={i === 0} aria-disabled={pending} aria-label={`${stop.title} 앞으로`} onClick={() => moveStop(i, -1)}>앞으로</button>

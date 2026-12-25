@@ -40,6 +40,8 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
 .sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
+/* 내용이 오면 바닥글이 밀려 내려가므로, 처음부터 화면 밖에 둔다. */
+.coming { min-height: 100vh; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1rem; min-height: 3.25rem; padding-top: 0.5rem; font-size: 0.9375rem; }
@@ -123,6 +125,60 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
 .make:is(:disabled, [aria-disabled='true']) { background: var(--muted); cursor: progress; }
 
+/* 만들기 화면 아래의 소개. 여기 적힌 모양이 완성된 그림이고, 스크롤이 되는 곳에서만 처음 모양부터 움직인다. */
+.story { border-top: 1px solid var(--platform); }
+.stage { display: grid; align-content: center; gap: 1.25rem; padding: 2.5rem 0; }
+.stage .sign { font-size: min(2rem, 8vw); }
+.demo { display: grid; gap: 1rem; padding: 1rem; border-radius: 0.5rem; background: var(--platform); }
+.demo-area { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; color: var(--muted); font: 400 1.25rem/1.2 var(--font-sign), sans-serif; }
+.demo-area::before { content: ''; position: absolute; left: 0; right: 0; top: 0.5rem; height: 0.5rem; background: var(--line); }
+.demo-area span::before { content: ''; position: relative; display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto 0.25rem; border: 0.3125rem solid var(--line); border-radius: 50%; background: var(--board); }
+.demo-area span:nth-child(2) { color: var(--ink); }
+.demo-area span:nth-child(2)::before { background: radial-gradient(var(--ink) 0 45%, var(--board) 50%); }
+.demo-line { position: relative; isolation: isolate; }
+/* 투명도가 움직이는 동안에도 열차와 노선은 역 뒤에 있어야 한다. */
+.demo-line::before { content: ''; position: absolute; z-index: -2; left: 1rem; top: 1.375rem; bottom: 1.375rem; width: 0.5rem; background: var(--line); transform-origin: top; }
+.demo-line::after { z-index: -1; top: calc(100% - 1.375rem); transform: translateY(-50%); }
+.demo-stop { position: relative; display: flex; align-items: center; gap: 0 0.5rem; min-height: 2.75rem; padding-left: 3.25rem; }
+.demo-stop::before { content: ''; position: absolute; z-index: 2; left: 0.375rem; width: 1.75rem; height: 1.75rem; border: 0.25rem solid var(--line); border-radius: 50%; background: var(--board); }
+.demo-stop span { font-size: 0.875rem; color: var(--muted); }
+.demo-stop time { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.demo-skip { color: var(--muted); }
+.demo-skip b { font-weight: 400; text-decoration: line-through; }
+.demo-skip::before { left: 0.875rem; width: 0.75rem; height: 0.75rem; border-width: 0.1875rem; border-color: var(--muted); }
+.story-steps { display: grid; gap: 0.5rem; padding-left: 1.25rem; }
+@supports (animation-timeline: view()) {
+  /* 한 화면에 다 들어올 때만 붙여 둔다. rem이라 글자를 키우면 멈춘 그림이 된다. */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 46rem) {
+    /* animation으로 줄여 쓰면 빌드할 때 both가 사라진다. */
+    .story { height: 320vh; view-timeline: --story block; }
+    .stage { position: sticky; top: 0; min-height: 100vh; }
+    .demo-area span:nth-child(2), .demo-area span:nth-child(2)::before, .demo-stop, .demo-stop time, .demo-stop span, .demo-skip b, .demo-skip::before, .demo-line::before, .demo-line::after, .story-steps li { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --story; }
+    .demo-area span:nth-child(2) { animation-name: unlit; animation-range: contain 4% contain 14%; }
+    .demo-area span:nth-child(2)::before { animation-name: unpicked; animation-range: contain 4% contain 14%; }
+    .demo-stop { animation-name: hidden; animation-range: contain 14% contain 28%; }
+    .demo-stop span { animation-name: hidden; animation-range: contain 34% contain 42%; }
+    .demo-skip b { animation-name: unstruck; animation-range: contain 44% contain 54%; }
+    .demo-skip::before { animation-name: full-node; animation-range: contain 44% contain 54%; }
+    .demo-line::before { animation-name: no-line; animation-range: contain 66% contain 94%; }
+    .demo-line::after { animation-name: at-start; animation-range: contain 66% contain 94%; }
+    .demo-stop time { animation-name: hidden; animation-range: contain 66% contain 74%; }
+    .story-steps li:nth-child(1) { animation-name: dim-after; animation-range: contain 28% contain 34%; }
+    .story-steps li:nth-child(2) { animation-name: dim-around; animation-range: contain 28% contain 66%; }
+    .story-steps li:nth-child(3) { animation-name: dim-before; animation-range: contain 60% contain 66%; }
+  }
+}
+@keyframes unlit { from { color: var(--muted); } }
+@keyframes unpicked { from { background: var(--board); transform: scale(0.8); } 60% { transform: scale(1.25); } }
+@keyframes hidden { from { opacity: 0; } }
+@keyframes unstruck { from { color: var(--ink); text-decoration-color: transparent; } }
+@keyframes full-node { from { left: 0.375rem; width: 1.75rem; height: 1.75rem; border-width: 0.25rem; border-color: var(--line); } }
+@keyframes no-line { from { transform: scaleY(0); } }
+@keyframes at-start { from { top: 1.375rem; opacity: 0; } 8% { opacity: 1; } }
+@keyframes dim-after { to { opacity: 0.7; } }
+@keyframes dim-before { from { opacity: 0.7; } }
+@keyframes dim-around { from, to { opacity: 0.7; } 16%, 84% { opacity: 1; } }
+
 /* 기다리는 동안 노선 위를 열차가 지나간다. */
 .riding { position: relative; overflow: hidden; height: 0.5rem; border-radius: 0.25rem; background: var(--platform); }
 .riding::before { content: ''; position: absolute; inset: 0; width: 25%; border-radius: inherit; background: var(--line); animation: ride 1.8s ease-in-out infinite; }
@@ -171,9 +227,15 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 
 /* 초점이 가면 위의 지도와 아래 알림에 가리지 않는 곳까지 민다. */
 :is(.stops, .remake, .save) :is(a, button, summary) { scroll-margin: calc(var(--covered) + 1rem) 0 5rem; }
-.stops { list-style: none; padding: 1.5rem 0; }
+.stops { position: relative; isolation: isolate; list-style: none; padding: 1.5rem 0; }
+/* 지나온 노선은 진하고 남은 노선은 옅다. 길이는 use-ride.ts가 넣는다. 열차는 역 뒤로 지나간다. */
+.stops::before { content: ''; position: absolute; z-index: 1; left: 1rem; top: var(--from, 0); width: 0.5rem; height: var(--ride, 0); background: var(--line); }
+.stops::after, .demo-line::after { content: ''; position: absolute; left: 0.5rem; width: 1.5rem; height: 2.25rem; border: 0.1875rem solid var(--board); border-radius: 0.5rem; background: linear-gradient(var(--board) 0 0) 50% 0.375rem / 0.75rem 0.4375rem no-repeat var(--ink); }
+.stops::after { z-index: 1; top: var(--from, 0); transform: translateY(calc(var(--ride, 0px) - 50%)); }
+.stops .node { z-index: 2; transition: background-color 0.2s, color 0.2s; }
+@media (prefers-reduced-motion: reduce) { .stops::after { display: none; } .stops .node { transition: none; } }
 .stop { position: relative; display: grid; grid-template-columns: 2.5rem 1fr; column-gap: min(1rem, 4vw); padding-bottom: 0.75rem; scroll-margin: calc(var(--covered) + 1rem) 0 1rem; }
-.stop::before { content: ''; position: absolute; left: 1rem; top: 0; bottom: 0; width: 0.5rem; background: var(--line); }
+.stop::before { content: ''; position: absolute; left: 1rem; top: 0; bottom: 0; width: 0.5rem; background: color-mix(in srgb, var(--line) 30%, var(--board)); }
 .stop:first-child::before { top: 1.25rem; }
 .stop:last-child::before { bottom: auto; height: 3.5rem; }
 .stop:only-child::before { display: none; }

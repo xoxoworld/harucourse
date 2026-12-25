@@ -117,6 +117,15 @@ test('넓은 화면에서는 지도가 일정 옆에 붙어 있고, 지도가 �
   await expect(page.getByRole('heading', { name: '가게0' })).toBeVisible()
 })
 
+test('내용을 기다리는 동안 바닥글은 화면 밖에 있어 밀리지 않는다', async ({ browser }) => {
+  // 자바스크립트를 끄면 기다리는 화면에 머문다.
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })
+  await page.goto('/')
+  await expect(page.getByText('불러오는 중입니다.')).toBeVisible()
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+  await page.close()
+})
+
 test('노선은 세 역마다 꺾여 이어진다', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('radio', { name: '도심' }).check()
@@ -144,6 +153,79 @@ test('지도와 일정의 번호가 서로 강조된다', async ({ page }) => {
   await list.getByRole('button', { name: '1번 제주국수' }).click()
   await expect(map.getByRole('button', { name: '1번 제주국수' })).toHaveAttribute('aria-pressed', 'true')
   await expect(map.getByRole('button', { name: '2번 성수연방' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('일정을 내리면 지나는 장소가 차례로 골라지고, 핀으로 고르면 다른 곳을 거치지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  const chosen = () => list.locator('.node').evaluateAll((all) => all.findIndex((el) => el.getAttribute('aria-pressed') === 'true') + 1)
+  await expect(list).toBeVisible()
+  const seen = [await chosen()]
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+  for (let y = 0; y <= end; y += 20) {
+    await page.evaluate((to) => new Promise((done) => { scrollTo(0, to); requestAnimationFrame(() => requestAnimationFrame(done)) }), y)
+    const now = await chosen()
+    if (now !== seen.at(-1)) seen.push(now)
+  }
+  expect(seen).toEqual([0, 1, 2, 3])
+  // 스크롤로 고른 곳은 화면 낭독기에 알리지 않는다.
+  await expect(page.getByRole('region', { name: '지도' }).getByRole('status')).toHaveText('')
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect.poll(chosen).toBe(0)
+  await list.evaluate((el) => {
+    const passed: number[] = []
+    Object.assign(window, { passed })
+    new MutationObserver(() => passed.push([...el.querySelectorAll('.node')].findIndex((node) => node.getAttribute('aria-pressed') === 'true') + 1)).observe(el, { subtree: true, attributeFilter: ['aria-pressed'] })
+  })
+  await page.getByRole('region', { name: '지도' }).getByRole('button', { name: '3번' }).click()
+  await expect(list.getByRole('listitem').nth(2)).toBeInViewport({ ratio: 0.9 })
+  expect(await page.evaluate(() => [...new Set((window as unknown as { passed: number[] }).passed)])).toEqual([3])
+})
+
+test('핀이나 번호로 고른 뒤 조금 스크롤해도 앞 장소로 돌아가지 않는다', async ({ page }) => {
+  await fakeMap(page)
+  const stops = Array.from({ length: 8 }, (_, i) => ({ ...course.stops[0], placeId: `many-${i}`, title: `장소 ${i + 1}`, lng: 127.05 + i * 0.01, start: 600 + i * 80, end: 660 + i * 80, travel: i ? { mode: 'walk', minutes: 10 } : null }))
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops } }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  const chosen = () => list.locator('.node').evaluateAll((all) => all.findIndex((el) => el.getAttribute('aria-pressed') === 'true') + 1)
+  const settled = () => page.evaluate(() => new Promise<void>((done) => {
+    let [last, same] = [scrollY, 0]
+    const look = () => { same = scrollY === last ? same + 1 : 0; last = scrollY; if (same > 15) done(); else requestAnimationFrame(look) }
+    look()
+  }))
+  await page.mouse.move(195, 600)
+  for (const [where, number] of [[page.getByRole('region', { name: '지도' }), 5], [list, 6]] as const) {
+    await where.getByRole('button', { name: `${number}번 장소 ${number}` }).click()
+    await settled()
+    expect(await chosen()).toBe(number)
+    await page.mouse.move(195, 600)
+    await page.mouse.wheel(0, 20)
+    await settled()
+    expect(await chosen()).toBe(number)
+  }
+})
+
+test('순서를 바꾼 뒤 스크롤하면 지금 장소가 다시 골라진다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  const list = page.getByRole('list', { name: '일정' })
+  const pressed = list.locator('.node[aria-pressed=true]')
+  const down = () => page.evaluate(() => new Promise((done) => { scrollBy(0, 10); requestAnimationFrame(() => requestAnimationFrame(done)) }))
+  await expect(list).toBeVisible()
+  while (await pressed.count() === 0) await down()
+  await expect(pressed).toHaveText('1')
+  // 화면이 움직이지 않게 접힌 채로 누른다.
+  await list.locator('.move').nth(1).evaluate((button: HTMLButtonElement) => button.click())
+  await expect(page.getByText('2번으로 옮김: 제주국수')).toBeVisible()
+  await down()
+  await expect(pressed).toHaveText('1')
 })
 
 test('지도가 늦게 떠도 먼저 고른 번호가 강조된다', async ({ page }) => {

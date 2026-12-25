@@ -22,7 +22,7 @@ async function Planner() {
 export default function Home() {
   return (
     <main>
-      <Suspense fallback={<p className="loading">불러오는 중입니다.</p>}>
+      <Suspense fallback={<p className="loading coming">불러오는 중입니다.</p>}>
         <Planner />
       </Suspense>
     </main>

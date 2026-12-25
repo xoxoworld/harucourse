@@ -6,12 +6,6 @@ import type { PlannedStop } from '../server/plan-course'
 
 type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
 
-/** 지도에서 고른 장소까지 목록을 민다. 동작 줄이기를 켰으면 바로 옮긴다. */
-export function showStop(item: HTMLLIElement | null | undefined) {
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  item?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
-}
-
 /** 접힌 동안에는 받지 않는다. 변경 금지(3유형)가 많아 자르거나 다시 압축하지 않고 원본을 그대로 보여 준다. */
 function PlacePhoto({ title, photo }: { title: string; photo: Photo }) {
   const [failed, setFailed] = useState(false)
