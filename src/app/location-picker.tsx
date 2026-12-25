@@ -62,12 +62,12 @@ export function LocationPicker({ value, onChange }: Props) {
   return (
     <fieldset className="picker">
       <legend>위치</legend>
-      <p className="hint">가까운 역을 고르고 지도를 누르세요. 역에서 {area.radiusKm}km 안이면 {area.name} 코스에 들어갑니다.</p>
+      <p className="hint">{`가까운 역을 고르고 지도를 누르세요. 역에서 ${area.radiusKm}km 안이면 ${area.name} 코스에 들어갑니다.`}</p>
       <AreaPicker area={area} onChange={(next) => { setArea(next); onChange(null) }} />
       {failed
-        ? <p className="notice" role="status">지도를 불러오지 못했습니다. 아래 버튼으로 위치를 옮겨 주세요.</p>
+        ? <p className="notice" role="status">지도를 불러오지 못했습니다. “북쪽으로” 같은 방향 버튼으로 위치를 옮겨 주세요.</p>
         : <section aria-label="지도" className="map"><div ref={box} /></section>}
-      <p className="where" role="status">{value ? fromStation(value) : '아직 고르지 않았습니다.'}</p>
+      <p className="where" role="status" tabIndex={-1}>{value ? fromStation(value) : '아직 고르지 않았습니다.'}</p>
       <p className="moves">
         {MOVES.map(([name, north, east]) => <button key={name} type="button" onClick={() => move(north, east)}>{name}</button>)}
       </p>

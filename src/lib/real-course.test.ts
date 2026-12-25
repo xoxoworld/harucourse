@@ -19,7 +19,7 @@ test('늦지 않으면 시각은 그대로 두고 이동 시간만 바꾼다', (
   expect(shown.moved).toBe(false)
   expect(shown.stops[1]).toEqual({ ...stops[1], travel: { mode: 'walk', minutes: 15, transfers: 0, exact: true } })
   expect(shown.stops[2]).toBe(stops[2])
-  expect(routeNote(shown).basis).toContain('"약"이 붙은')
+  expect(routeNote(shown).basis).toContain('“약”이 붙은')
 })
 
 test('늦으면 뒤의 시각까지 다시 맞추고, 문을 닫으면 늦는 분을 알린다', () => {

@@ -18,8 +18,9 @@ class RetryPool extends Pool {
   }
 }
 
-export const createDb = (connectionString = process.env.DATABASE_URL) =>
-  new PrismaClient({ adapter: new PrismaPg(new RetryPool({ connectionString }), { disposeExternalPool: true }) })
+// Neon이 주는 주소의 require는 pg 9부터 인증서를 확인하지 않는다. 지금처럼 확인하게 정해 둔다.
+export const createDb = (url = process.env.DATABASE_URL) =>
+  new PrismaClient({ adapter: new PrismaPg(new RetryPool({ connectionString: url?.replace('sslmode=require', 'sslmode=verify-full') }), { disposeExternalPool: true }) })
 
 const globalForDb = globalThis as unknown as { db?: PrismaClient }
 

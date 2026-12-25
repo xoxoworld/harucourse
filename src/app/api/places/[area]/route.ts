@@ -6,7 +6,7 @@ export async function GET(request: Request, { params }: RouteContext<'/api/place
   const { area: id } = await params
   const area = AREAS.find((each) => each.id === id)
   // 물음표를 붙이거나 글자를 %로 바꿔 부르면 캐시를 지나 DB를 읽게 되므로 받지 않는다.
-  if (!area || !request.url.endsWith(`/api/places/${area.id}`)) return Response.json({ message: '동네를 확인해 주세요.' }, { status: 400 })
+  if (!area || request.url.includes('?') || !request.url.endsWith(`/api/places/${area.id}`)) return Response.json({ message: '동네를 확인해 주세요.' }, { status: 400 })
   try {
     return Response.json(await listPlaces(area), { headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } })
   } catch (error) {

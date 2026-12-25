@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, fromStation, reasonText, untilText } from './course-text'
+import { cannotVisit, clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, fromStation, openText, reasonText, stayText, untilText } from './course-text'
 
 test('시각', () => {
   expect([0, 725, 1440, 1500].map(clock)).toEqual(['00:00', '12:05', '24:00', '다음날 01:00'])
@@ -18,9 +18,17 @@ test('카카오맵 주소에서 이름의 쉼표와 빗금이 자리를 밀지 �
 
 test('모르는 것을 확인된 것처럼 말하지 않는다', () => {
   expect(hoursLabel({ hours: 'open', restKnown: true })).toBe('이 시각 영업')
-  expect(hoursLabel({ hours: 'open', restKnown: false })).toBe('휴무일 미확인')
-  expect(hoursLabel({ hours: 'unknown', restKnown: false })).toBe('영업시간 미확인')
-  expect(hoursLabel({ hours: 'unknown', restKnown: true })).toBe('영업시간 미확인')
+  expect(hoursLabel({ hours: 'open', restKnown: false })).toBe('쉬는 날을 확인하세요')
+  expect(hoursLabel({ hours: 'unknown', restKnown: false })).toBe('영업시간을 확인하세요')
+  expect(hoursLabel({ hours: 'unknown', restKnown: true })).toBe('영업시간을 확인하세요')
+  const [open, unsure] = [{ hours: 'open', restKnown: true }, { hours: 'open', restKnown: false }] as const
+  expect(openText([open, open])).toBe('2곳 모두 가는 시각에 문을 엽니다.')
+  expect(openText([open, unsure, { hours: 'unknown', restKnown: true }])).toBe('3곳 중 1곳은 가는 시각에 문을 여는 것을 확인했습니다.')
+  expect(openText([unsure])).toBe('')
+})
+
+test('머무는 시간', () => {
+  expect([50, 60, 90].map(stayText)).toEqual(['50분', '1시간', '1시간 30분'])
 })
 
 test('갈 수 없는 이유를 말한다', () => {

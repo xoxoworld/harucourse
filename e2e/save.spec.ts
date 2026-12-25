@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signIn } from '../test/setup/auth'
-import { course, open, said } from './course-fixture'
+import { course, open, openLogin, openMore, otherDay, said } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 const id = '0b8f7c1e-4a55-4c1b-9d7e-2f6f0c0a1b2c'
@@ -38,6 +38,11 @@ test('한 번만 저장하고, 고친 뒤에는 같은 코스를 바꾼다', asy
   expect(sent[1]).toMatchObject({ id, start: 720 })
   expect(sent[1].places.map(({ placeId }) => placeId)).toEqual(['2', '1', '3'])
   expect(Object.keys(sent[1].places[0]).toSorted()).toEqual(['placeId', 'stayMinutes'])
+  // 고쳤다가 저장한 모습으로 되돌리면 다시 저장할 것이 없다.
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click()
+  await expect(save(page)).toHaveText('바뀐 코스 저장')
+  await page.getByRole('button', { name: '옮기기 되돌리기' }).click()
+  await expect(save(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
@@ -137,7 +142,8 @@ test('위쪽 버튼으로 로그인해도 고치던 코스가 남고, 저장은 
   await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
   const items = await open(page)
   await page.getByRole('button', { name: '성수연방 앞으로' }).click()
-  await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '구글로 로그인' }).click()
+  await openLogin(page)
+  await page.getByRole('button', { name: '구글로 로그인' }).click()
   await expect(save(page)).toHaveText('이 코스 저장')
   await expect(items.nth(0)).toContainText('성수연방')
   await expect(said(page)).toHaveText('')
@@ -152,11 +158,13 @@ test('로그인하고 돌아와 조건을 바꾸면 골랐던 조건이 남아 �
   await page.getByRole('radio', { name: '도심' }).check()
   await page.getByRole('radio', { name: '안국' }).check()
   const date = await page.getByLabel('날짜').getAttribute('max')
+  await otherDay(page)
   await page.getByLabel('날짜').fill(date!)
   await page.getByLabel('시작하는 시각').selectOption('14:00')
   await page.getByLabel('끝나는 시각').selectOption('21:00')
   await page.getByRole('checkbox', { name: '카페' }).uncheck()
   await page.getByRole('checkbox', { name: '쇼핑' }).check()
+  await openMore(page)
   await page.getByLabel('바라는 점').fill('조용한 곳')
   await page.getByRole('button', { name: '코스 만들기' }).click()
   await save(page).click()
@@ -218,7 +226,8 @@ test('저장한 뒤 위쪽 버튼으로 로그인해도 저장한 코스로 남�
   await expect(said(page)).toHaveText('저장했습니다.')
   await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그아웃' }).click()
   await fakeGoogle(page, 'done', async () => context.addCookies((await signIn()).cookies))
-  await page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '구글로 로그인' }).click()
+  await openLogin(page)
+  await page.getByRole('button', { name: '구글로 로그인' }).click()
   await expect(page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그아웃' })).toBeVisible()
   await expect(page.getByRole('link', { name: '내 코스에서 보기' })).toHaveAttribute('href', `/courses/${id}`)
   await expect(save(page)).toHaveCount(0)
@@ -263,7 +272,8 @@ test('위쪽 버튼으로 로그인하다 취소하면 알려 주고 주소를 �
   for (const path of ['/', '/courses']) {
     await page.goto(path)
     const menu = page.getByRole('navigation', { name: '계정' })
-    await menu.getByRole('button', { name: '구글로 로그인' }).click()
+    await openLogin(page)
+    await page.getByRole('dialog').getByRole('button', { name: '구글로 로그인' }).click()
     await expect(menu.getByRole('status')).toHaveText('로그인하지 못했습니다. 다시 하려면 버튼을 눌러 주세요.')
     await expect(page).toHaveURL(path)
   }

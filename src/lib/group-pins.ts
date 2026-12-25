@@ -15,3 +15,6 @@ export function groupPins(points: Pixel[], size: number): number[][] {
 export function pinText(group: number[]): string {
   return group.length > 3 ? `${group[0] + 1} 외 ${group.length - 1}` : group.map((i) => i + 1).join('·')
 }
+
+/** 읽어 주는 이름. 보이는 글이 그대로 들어가야 말로도 고를 수 있다. */
+export const pinName = (group: number[], titles: string[]) => `${pinText(group)}${group.length > 3 ? '곳' : '번'} ${group.map((i) => titles[i]).join(', ')}`

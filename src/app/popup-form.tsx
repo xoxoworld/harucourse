@@ -47,7 +47,11 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    if (!point) return setError(NO_PLACE)
+    if (!point) {
+      setError(NO_PLACE)
+      form.querySelector<HTMLElement>('.where')!.focus()
+      return
+    }
     const data = new FormData(form)
     const time = (name: string) => (data.get(name) ? Number(data.get(name)) : null)
     const done = await send(popup ? 'PUT' : 'POST', {
@@ -86,7 +90,7 @@ export function PopupForm({ popup, today }: { popup?: PopupInput & { id: string 
         링크
         <input type="text" inputMode="url" name="url" defaultValue={popup?.url ?? ''} placeholder="https://" aria-describedby="url-hint" autoComplete="off" />
       </label>
-      <p id="url-hint" className="hint">안 써도 됩니다. &quot;내 팝업&quot;에서만 보이고 공유한 코스에는 나오지 않습니다.</p>
+      <p id="url-hint" className="hint">안 써도 됩니다. “내 팝업”에서만 보이고 공유한 코스에는 나오지 않습니다.</p>
       <p role="alert" className="error">{error}</p>
       <button type="submit" className="make" disabled={!ready}>{popup ? '저장' : '등록'}</button>
       {popup && (asking ? (

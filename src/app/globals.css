@@ -8,6 +8,10 @@
   --line: #c4005a;
   --unsure: #8a4b00;
   --error: #b3261e;
+  --food: #a35200;
+  --cafe: #1c7c4a;
+  --culture: #1f62c4;
+  --shopping: #6a3fb5;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -19,95 +23,170 @@
     --line: #ff5c9e;
     --unsure: #ffb35c;
     --error: #ff8a80;
+    --food: #ffad5c;
+    --cafe: #6fd39a;
+    --culture: #8db8ff;
+    --shopping: #c3a6ff;
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
+/* 화면 아래에 붙는 메뉴의 높이. 아래에 붙는 다른 것은 그 위에 놓는다. 글자를 키워도 화면을 더 가리지 않게 px로 막는다. */
+:root { --menu: min(4rem, 72px); }
+/* 초점이 간 칸을 메뉴와 그 위에 붙는 버튼, 알림이 가리지 않게 한다. 사파리는 글 쓰는 칸의 scroll-margin을 보지 않아 여기에 쓴다. */
+html { scroll-padding-bottom: calc(var(--menu) + var(--panel, 6rem) + 1rem); }
 body {
   margin: 0;
+  padding-bottom: var(--menu);
   background: var(--board);
   color: var(--ink);
   font: 400 1rem/1.6 var(--font-text), 'Malgun Gothic', sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-main, .footer, .account { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
+main, .footer, .bar { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
+/* 글자를 얼마나 키웠는지는 rem으로 잰 본문의 너비로 안다. 아이폰의 글자 크기 설정은 @media의 em에 잡히지 않는다. */
+main { container-type: inline-size; }
 p, h1, h2, fieldset, figure, ol { margin: 0; padding: 0; border: 0; min-width: 0; }
 button, input, select { font: inherit; color: inherit; }
+/* 사파리가 입히는 회색 그라데이션을 끄고 화살표는 칸이 그린다. */
+select { appearance: none; }
 a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 :is(a, button, summary, label):active:not(:disabled, [aria-disabled='true']) { opacity: 0.6; }
 .sign { font: 400 2.75rem/1.1 var(--font-sign), var(--font-text), sans-serif; }
-.sign:focus { outline: none; }
 .loading { padding: 2.5rem 0; }
 /* 내용이 오면 바닥글이 밀려 내려가므로, 처음부터 화면 밖에 둔다. */
 .coming { min-height: 100vh; }
+/* Tab을 처음 누를 때만 내려온다. */
+.skip { position: absolute; z-index: 4; left: 1.25rem; top: 0.375rem; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.5rem; background: var(--ink); color: var(--board); font-weight: 600; text-decoration: none; }
+.skip:not(:focus) { transform: translateY(-200%); }
+/* 새 창으로 열린다는 표시. 아이폰은 화살표 글자를 그림 글자로 바꾸므로 그려 넣는다. 빗금 뒤는 읽어 주는 글이다. 카카오맵이 그리는 로고 링크에는 덧그리지 않는다. 고대비 테마는 그러데이션을 지우므로 빗금을 지킨다. */
+a[target='_blank']:not(.map a)::after { content: ''; content: '' / '새 창'; display: inline-block; flex: none; width: 0.5em; height: 0.5em; margin: 0 0.15em 0 0.3em; border: solid; border-width: 0.125em 0.125em 0 0; background: linear-gradient(to bottom right, transparent 44%, currentColor 0 56%, transparent 0); forced-color-adjust: preserve-parent-color; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1rem; min-height: 3.25rem; padding-top: 0.5rem; font-size: 0.9375rem; }
-.account a, .account button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-.account .name { flex: 1; min-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { display: flex; align-items: center; gap: 0 1rem; flex-wrap: wrap; min-height: 3.5rem; }
+.logo { display: inline-flex; align-items: center; min-height: 2.75rem; font: 400 min(1.5rem, 9vw)/1 var(--font-sign), sans-serif; text-decoration: none; }
+.account { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 0.75rem; min-width: 0; font-size: 0.9375rem; }
+.account > button { min-height: 2.75rem; padding: 0 0.875rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.account .name { flex: 1; min-width: 4rem; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .account-said { flex-basis: 100%; text-align: right; }
-.save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-bottom: 1.5rem; }
-.save button { flex: 1; min-height: 3.5rem; padding: 0 1rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
+.ask { width: min(22rem, calc(100vw - 2.5rem)); max-height: 100%; padding: 1.25rem; border: 0; border-radius: 0.5rem; background: var(--board); color: var(--ink); font-size: 1rem; }
+.ask[open] { display: grid; gap: 0.75rem; }
+.ask::backdrop { background: rgb(10 16 32 / 0.5); }
+/* 창이 열려 있는 동안 뒤 화면을 멈춘다. 이 창은 모든 화면에 하나뿐이라 :has를 써도 숨어 있는 화면에 걸리지 않는다. */
+html:has(.ask[open]) { overflow: hidden; scrollbar-gutter: stable; }
+.menu { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--menu); background: var(--board); border-top: 1px solid var(--platform); }
+.menu a { display: grid; place-content: center; justify-items: center; gap: 0.125rem; font-size: min(0.8125rem, 4vw); color: var(--muted); text-decoration: none; }
+.menu svg { width: min(1.5rem, 28px); height: min(1.5rem, 28px); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.menu [aria-current] { color: var(--line); font-weight: 600; }
+.menu a:focus-visible { outline-offset: -3px; }
+.tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tools button, .edit button { min-height: 2.75rem; padding: 0 0.6875rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; cursor: pointer; }
+.save { display: contents; }
+.save > :first-child { margin-left: auto; }
+.save button { background: var(--ink); color: var(--board); }
 .save button[aria-disabled='true'] { background: var(--muted); cursor: progress; }
-.save p { flex-basis: 100%; }
+.save p { flex-basis: 100%; text-align: right; font-size: 0.875rem; color: var(--muted); }
 .save a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.page .saved-list { list-style: none; display: grid; gap: 1rem; padding: 0.5rem 0; }
-.page .saved-list a { display: grid; padding: 0.875rem 1rem; border-left: 0.5rem solid var(--line); background: var(--platform); text-decoration: none; }
+.page .saved-list { list-style: none; display: grid; gap: 1rem; padding: 0; }
+.page .saved-list a { display: grid; justify-items: start; gap: 0.25rem; padding: 0.875rem 1rem; border-radius: 0.5rem; background: var(--platform); text-decoration: none; }
 .page .saved-list strong { padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-size: 0.875rem; }
-.page .saved-list h2 { margin: 0; font: 400 1.5rem/1.3 var(--font-sign), sans-serif; }
+.page .saved-list h2 { margin: 0 0 0.25rem; padding: 0.375rem 0.875rem; border: 0.25rem solid var(--line); border-radius: 1.5rem; background: var(--board); font: 400 1.25rem/1.2 var(--font-sign), sans-serif; }
 .controls { display: grid; gap: 0.75rem; padding-bottom: 1.5rem; }
 .controls label { display: grid; gap: 0.375rem; font-weight: 600; }
-.controls input { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.25rem; background: var(--board); font-weight: 400; }
+.controls input { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.5rem; background: var(--board); font-weight: 400; }
 .controls p { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.controls button, .page button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; justify-self: start; }
-.page { display: grid; gap: 0.75rem; padding-top: 1rem; padding-bottom: 2.5rem; }
+:is(.controls, .page, .danger, .must) button, .back { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; cursor: pointer; justify-self: start; }
+/* 내용이 늦게 와도 바닥글이 밀리지 않게 처음부터 화면을 채운다. */
+.page { display: grid; align-content: start; gap: 0.75rem; min-height: 100vh; padding-bottom: 2.5rem; isolation: isolate; overflow-x: clip; }
+.page > .sign { position: relative; justify-self: start; margin: 0 0 0.5rem 0.375rem; padding: 0.875rem min(1.375rem, 4vw); border: 0.375rem solid var(--line); border-radius: 2.25rem; background: var(--board); font-size: min(2.125rem, 9vw); line-height: 1; }
+.page > .sign::before { content: ''; position: absolute; z-index: -1; inset: 0.375rem -100vw; background: var(--line); }
 .page h2 { margin-top: 1rem; font-size: 1.125rem; }
 .page ul { margin: 0; padding-left: 1.25rem; }
 .danger { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .danger p { flex-basis: 100%; }
-.danger button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
-button.destroy { border-color: var(--error); color: var(--error); font-weight: 600; }
+button.destroy { color: var(--error); }
 
-.form { display: grid; gap: 1.25rem; padding: 2.5rem 0; }
-.lead { max-width: 26em; }
+.form { display: grid; gap: 1rem; padding: 0 0 1rem; }
+/* 역 이름 표지판. 가운데는 고른 동네, 양옆은 이웃 동네다. */
+.plate { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0 -1.25rem; }
+.plate::before { content: ''; position: absolute; z-index: -1; inset: 0; margin: auto 0; height: 3.25rem; background: var(--line); }
+.plate h1 { min-width: min(9.5rem, 40vw); padding: 1.125rem min(1.5rem, 5vw); border: 0.4375rem solid var(--line); border-radius: 3rem; background: var(--board); text-align: center; white-space: nowrap; font: 400 min(2.75rem, 11vw)/1 var(--font-sign), sans-serif; }
+.plate h1:focus { outline: none; }
+/* 만든 코스의 표지판. 글자를 키우면 띠도 함께 높아진다. */
+.made { grid-template-columns: auto 1fr; padding-left: 1.25rem; }
+.made::before { inset: 0.75rem 0; margin: 0; height: auto; }
+.made h1 { min-width: 0; padding: 0.875rem min(1.375rem, 4vw); border-width: 0.375rem; font-size: min(2.125rem, 9vw); }
+.made p { padding: 1rem 1rem 1rem 0.875rem; color: var(--board); font-weight: 600; line-height: 1.35; }
+.near { display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 3.25rem; padding: 0 min(1.25rem, 3vw); border: 0; background: none; color: var(--board); font-weight: 600; font-size: min(1.0625rem, 4.5vw); white-space: nowrap; cursor: pointer; }
+.near:last-child { justify-content: flex-end; }
+.near:focus-visible { outline-color: var(--board); outline-offset: -5px; }
 /* 만들기 버튼은 어디서든 보이고, 누른 결과도 그 자리에 나온다. */
-.submit { position: sticky; bottom: 0; z-index: 1; display: grid; gap: 0.75rem; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--board); border-top: 1px solid var(--platform); }
-.submit p:empty { position: absolute; }
-.form:has(.submit) > :not(.submit) :is(a, input, select, button) { scroll-margin-bottom: 7rem; }
+.submit { position: sticky; bottom: var(--menu); z-index: 1; display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--board); border-top: 1px solid var(--platform); }
+.submit > :not(button) { grid-column: 1 / -1; }
+.sample { padding: 0 1rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; cursor: pointer; }
+.sample[aria-disabled='true'] { color: var(--muted); cursor: progress; }
 legend, .field { font-weight: 600; }
 legend { padding: 0; }
 
-/* 노선 위의 역. 세 역마다 꺾여 반대로 돌아온다. 첫 역과 마지막 역에서 끝난다. */
-.line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-flow: dense; gap: 1rem 0; background: var(--platform); border-radius: 0.5rem; padding: 1.25rem min(1.5rem, 6vw) 1rem; margin-top: 2.25rem; }
-.line legend { position: absolute; top: -2.25rem; left: 0; }
-.station::before { content: ''; position: absolute; left: 0; right: 0; top: 0.75rem; height: 0.5rem; background: var(--line); }
-.station:nth-of-type(6n + 4) { grid-column: 3; }
-.station:nth-of-type(6n + 5) { grid-column: 2; }
-.station:nth-of-type(6n + 6) { grid-column: 1; }
+/* 노선 위의 역. 네 역마다 꺾여 반대로 돌아온다. 첫 역과 마지막 역에서 끝난다. */
+.line { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-flow: dense; gap: 0.75rem 0; padding: 0 min(1.25rem, 5vw); }
+.station::before { content: ''; position: absolute; left: 0; right: 0; top: 0.5rem; height: 0.375rem; background: var(--line); }
+.station:nth-of-type(8n + 5) { grid-column: 4; }
+.station:nth-of-type(8n + 6) { grid-column: 3; }
+.station:nth-of-type(8n + 7) { grid-column: 2; }
+.station:nth-of-type(8n + 8) { grid-column: 1; }
 .station:first-of-type::before { left: 50%; }
 .station:last-of-type::before { right: 50%; }
-.station:is(:nth-of-type(6n + 4), :nth-of-type(6n + 5), :nth-of-type(6n + 6)):last-of-type::before { left: 50%; right: 0; }
-.station:nth-of-type(3n):not(:last-of-type)::after { content: ''; position: absolute; top: 0.75rem; box-sizing: border-box; width: min(1.25rem, 5vw); height: calc(100% + 1.5rem); border: 0.5rem solid var(--line); pointer-events: none; }
-.station:nth-of-type(6n + 3):not(:last-of-type)::after { left: 100%; border-left: 0; border-radius: 0 1rem 1rem 0; }
-.station:nth-of-type(6n + 6):not(:last-of-type)::after { right: 100%; border-right: 0; border-radius: 1rem 0 0 1rem; }
-.station { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.5rem; cursor: pointer; text-align: center; font: 400 min(1.5rem, 6vw)/1.2 var(--font-sign), sans-serif; color: var(--muted); }
+.station:is(:nth-of-type(8n + 5), :nth-of-type(8n + 6), :nth-of-type(8n + 7), :nth-of-type(8n + 8)):last-of-type::before { left: 50%; right: 0; }
+.station:nth-of-type(4n):not(:last-of-type)::after { content: ''; position: absolute; top: 0.5rem; box-sizing: border-box; width: min(1rem, 4vw); height: calc(100% + 1.125rem); border: 0.375rem solid var(--line); pointer-events: none; }
+.station:nth-of-type(8n + 4):not(:last-of-type)::after { left: 100%; border-left: 0; border-radius: 0 1rem 1rem 0; }
+.station:nth-of-type(8n + 8):not(:last-of-type)::after { right: 100%; border-right: 0; border-radius: 1rem 0 0 1rem; }
+.station { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.375rem; min-height: 3.25rem; cursor: pointer; text-align: center; font-size: 0.9375rem; line-height: 1.4; color: var(--muted); }
 .station span { white-space: nowrap; }
-.station input { position: relative; appearance: none; width: 2rem; height: 2rem; margin: 0; border: 0.375rem solid var(--line); border-radius: 50%; background: var(--board); cursor: pointer; }
-.station input:checked { background: radial-gradient(var(--ink) 0 45%, var(--board) 50%); }
-.station:has(:checked) { color: var(--ink); }
+.station input { position: relative; appearance: none; width: 1.375rem; height: 1.375rem; margin: 0; border: 0.3125rem solid var(--line); border-radius: 50%; background: var(--board); cursor: pointer; }
+.station input:checked { background: var(--ink); }
+.station:has(:checked) { color: var(--ink); font-weight: 600; }
 
-/* 글자를 키우면 한 줄에 하나씩 놓인다. */
-.when { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr)); gap: 1rem; }
-.when .field:first-child { grid-column: 1 / -1; }
-.field { display: grid; gap: 0.375rem; }
-.field input, .field select { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.25rem; background: var(--board); font-weight: 400; }
+.near-days, .when { display: grid; gap: 0.5rem; }
+.when { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr)); }
+.near-days, .other-day { grid-column: 1 / -1; }
+.near-days { grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); }
+.near-days label { position: relative; display: grid; place-content: center; justify-items: center; min-height: 3.5rem; border-radius: 0.5rem; background: var(--platform); font-size: 0.875rem; line-height: 1.3; cursor: pointer; }
+.near-days strong { font-size: 1.125rem; font-weight: 600; }
+.near-days label:has(:checked) { background: var(--ink); color: var(--board); }
+:is(.near-days, .tastes, .regions) input { appearance: none; position: absolute; inset: 0; margin: 0; outline: none; cursor: pointer; }
+:is(.near-days, .tastes, .regions) label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.when:not(:has([value='other']:checked)) .other-day { display: none; }
+.time-field { position: relative; display: grid; border-radius: 0.5rem; background: var(--platform); }
+.time-field > span { position: absolute; left: 0.875rem; top: 0; line-height: 3rem; font-size: 0.875rem; color: var(--muted); pointer-events: none; }
+.time-field select { min-height: 3rem; padding: 0 2rem 0 3.5rem; border: 0; border-radius: inherit; background: none; font-weight: 600; text-align-last: right; cursor: pointer; }
+.time-field option { background: var(--board); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
+.field input, .field select { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid var(--muted); border-radius: 0.5rem; background: var(--board); font-weight: 400; }
+.field select { padding-right: 2rem; }
+.field:has(select) { position: relative; }
+:is(.time-field, .field:has(select))::after { content: ''; position: absolute; right: 0.875rem; bottom: 1.375rem; width: 0.5rem; height: 0.5rem; border: solid; border-width: 0 0.125rem 0.125rem 0; transform: rotate(45deg); pointer-events: none; }
 .field ::placeholder { color: var(--muted); opacity: 1; }
 
-.tastes { display: grid; grid-template-columns: 1fr 1fr; }
-.tastes label { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
-.tastes input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--line); }
+/* 사파리는 그리드 안의 legend를 칸으로 세기도 하고 안 세기도 한다. float를 주면 모두 칸으로 세고, start여야 글자 크기가 바뀔 때 높이를 다시 잰다. */
+:is(.when, .tastes) legend { float: left; grid-column: 1 / -1; align-self: start; }
+.tastes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, 40%)), 1fr)); gap: 0.5rem; }
+.tastes label { position: relative; display: flex; align-items: center; gap: 0.5rem; min-height: 2.875rem; padding: 0.25rem 0.625rem; border-radius: 1.5rem; box-shadow: inset 0 0 0 1px var(--muted); cursor: pointer; }
+.tastes label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; }
+.dot { flex: none; display: grid; place-content: center; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: var(--dot, var(--ink)); color: var(--board); font-weight: 600; font-size: 0.875rem; line-height: 1; }
+.dot[data-taste='food'] { --dot: var(--food); }
+.dot[data-taste='cafe'] { --dot: var(--cafe); }
+.dot[data-taste='culture'] { --dot: var(--culture); }
+.dot[data-taste='shopping'] { --dot: var(--shopping); }
+.tastes input:not(:checked) + .dot { background: none; color: var(--dot, var(--ink)); box-shadow: inset 0 0 0 2px var(--dot, var(--ink)); }
+.details { border-top: 1px solid var(--platform); }
+.details > div { display: grid; gap: 1.25rem; padding: 0.5rem 0 1rem; }
+.details summary { position: relative; padding: 0.625rem 2rem 0.625rem 0; min-height: 2.75rem; list-style: none; cursor: pointer; }
+.details summary::-webkit-details-marker { display: none; }
+.details summary::after { content: ''; position: absolute; right: 0.375rem; top: 1rem; width: 0.625rem; height: 0.625rem; border: solid var(--ink); border-width: 0 0.125rem 0.125rem 0; transform: rotate(45deg); }
+.details[open] > summary::after { transform: translateY(0.3rem) rotate(225deg); }
 .must { display: grid; gap: 0.75rem; }
 .must legend { margin-bottom: 0.375rem; }
 .must h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
@@ -115,16 +194,15 @@ legend { padding: 0; }
 .must li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--platform); }
 .must li p { flex: 1 1 10rem; }
 .must li span { display: block; font-size: 0.875rem; color: var(--muted); }
-.must button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; justify-self: start; }
 .hint { font-size: 0.875rem; color: var(--muted); }
-:is(.field, .when) + .hint { margin-top: -0.75rem; }
+.field + .hint { margin-top: -0.75rem; }
+.when + .hint { margin-top: -0.5rem; }
 .error { color: var(--error); font-weight: 600; }
-/* 화면 낭독기가 바뀐 글을 읽도록 빈 채로도 남겨 둔다. */
-.error:empty, .hint:empty { margin-top: -1.25rem; }
+/* 그리드 안에서 빈 줄이 간격을 차지하지 않게 한다. 화면 낭독기가 알림을 들으려면 자리는 남아 있어야 한다. */
+:is(.error, .hint, .submit p):empty { position: absolute; }
 .must .field + .hint { margin-top: 0; }
-.must .hint:empty { margin-top: -0.75rem; }
 a.make { display: grid; place-content: center; text-decoration: none; }
-.make { min-height: 3.5rem; border: 0; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
+.make { min-height: 3.375rem; border: 0; border-radius: 0.5rem; background: var(--ink); color: var(--board); font-weight: 600; font-size: 1.125rem; cursor: pointer; }
 .make:is(:disabled, [aria-disabled='true']) { background: var(--muted); cursor: progress; }
 
 /* 만들기 화면 아래의 소개. 여기 적힌 모양이 완성된 그림이고, 스크롤이 되는 곳에서만 처음 모양부터 움직인다. */
@@ -132,7 +210,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .stage { display: grid; align-content: center; gap: 1.25rem; padding: 2.5rem 0; }
 .stage .sign { font-size: min(2rem, 8vw); }
 .demo { display: grid; gap: 1rem; padding: 1rem; border-radius: 0.5rem; background: var(--platform); }
-.demo-area { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; color: var(--muted); font: 400 1.25rem/1.2 var(--font-sign), sans-serif; }
+.demo-area { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; color: var(--muted); font: 400 min(1.25rem, 6.5vw)/1.2 var(--font-sign), sans-serif; }
 .demo-area::before { content: ''; position: absolute; left: 0; right: 0; top: 0.5rem; height: 0.5rem; background: var(--line); }
 .demo-area span::before { content: ''; position: relative; display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto 0.25rem; border: 0.3125rem solid var(--line); border-radius: 50%; background: var(--board); }
 .demo-area span:nth-child(2) { color: var(--ink); }
@@ -141,7 +219,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 /* 투명도가 움직이는 동안에도 열차와 노선은 역 뒤에 있어야 한다. */
 .demo-line::before { content: ''; position: absolute; z-index: -2; left: 1rem; top: 1.375rem; bottom: 1.375rem; width: 0.5rem; background: var(--line); transform-origin: top; }
 .demo-line::after { z-index: -1; top: calc(100% - 1.375rem); transform: translateY(-50%); }
-.demo-stop { position: relative; display: flex; align-items: center; gap: 0 0.5rem; min-height: 2.75rem; padding-left: 3.25rem; }
+.demo-stop { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; min-height: 2.75rem; padding-left: 3.25rem; }
 .demo-stop::before { content: ''; position: absolute; z-index: 2; left: 0.375rem; width: 1.75rem; height: 1.75rem; border: 0.25rem solid var(--line); border-radius: 50%; background: var(--board); }
 .demo-stop span { font-size: 0.875rem; color: var(--muted); }
 .demo-stop time { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -150,8 +228,8 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .demo-skip::before { left: 0.875rem; width: 0.75rem; height: 0.75rem; border-width: 0.1875rem; border-color: var(--muted); }
 .story-steps { display: grid; gap: 0.5rem; padding-left: 1.25rem; }
 @supports (animation-timeline: view()) {
-  /* 한 화면에 다 들어올 때만 붙여 둔다. rem이라 글자를 키우면 멈춘 그림이 된다. */
-  @media (prefers-reduced-motion: no-preference) and (min-height: 46rem) {
+  /* 한 화면에 다 들어올 때만 붙여 둔다. 글자를 키우면 멈춘 그림이 된다. @container는 아이폰의 글자 크기 설정을 본다. */
+  @media (prefers-reduced-motion: no-preference) and (min-height: 46rem) { @container (min-width: 19.5rem) {
     /* animation으로 줄여 쓰면 빌드할 때 both가 사라진다. */
     .story { height: 320vh; view-timeline: --story block; }
     .stage { position: sticky; top: 0; min-height: 100vh; }
@@ -168,7 +246,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
     .story-steps li:nth-child(1) { animation-name: dim-after; animation-range: contain 28% contain 34%; }
     .story-steps li:nth-child(2) { animation-name: dim-around; animation-range: contain 28% contain 66%; }
     .story-steps li:nth-child(3) { animation-name: dim-before; animation-range: contain 60% contain 66%; }
-  }
+  } }
 }
 @keyframes unlit { from { color: var(--muted); } }
 @keyframes unpicked { from { background: var(--board); transform: scale(0.8); } 60% { transform: scale(1.25); } }
@@ -190,54 +268,53 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .waiting { display: grid; gap: 1.25rem; }
 .waiting .back { justify-self: center; }
 
-.result-head { display: grid; gap: 0.5rem; padding: 2rem 0 1rem; justify-items: start; }
-.back, .edit button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
-.notice { background: var(--platform); padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0.25rem; }
+.result-head { display: grid; gap: 0.75rem; padding-bottom: 1rem; }
+.notice { background: var(--platform); padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0.5rem; }
 
-.today { display: grid; gap: 0.25rem; justify-items: start; padding: 1rem; margin-bottom: 1rem; border-left: 0.5rem solid var(--line); background: var(--platform); }
-.today h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 600; }
-.today a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0.5rem; padding: 0 1.25rem; border-radius: 0.25rem; background: var(--ink); color: var(--board); font-weight: 600; text-decoration: none; }
+/* 지도를 밀어내지 않게 낮게 둔다. */
+.today { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; padding: 0.625rem 0.875rem; margin-bottom: 1rem; border: 0.1875rem solid var(--line); border-radius: 0.5rem; line-height: 1.45; }
+.today > * { grid-column: 1; }
+.today h2 { font-size: 1.25rem; line-height: 1.35; font-weight: 600; }
+.today a { grid-area: 1 / 2 / span 3; align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.5rem; background: var(--ink); color: var(--board); font-weight: 600; text-decoration: none; }
 
 /* 팝업 등록과 목록 */
-.days { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .picker { display: grid; gap: 0.75rem; }
-.regions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.regions legend { margin-bottom: 0.375rem; }
-.regions label { position: relative; display: grid; place-content: center; min-height: 2.75rem; margin-left: -1px; border: 1px solid var(--ink); }
-.regions label:first-of-type { margin-left: 0; border-radius: 0.25rem 0 0 0.25rem; }
-.regions label:last-of-type { border-radius: 0 0.25rem 0.25rem 0; }
-.regions label:has(:checked) { background: var(--ink); color: var(--board); font-weight: 600; }
-.regions label:has(:focus-visible) { z-index: 1; outline: 3px solid var(--ink); outline-offset: 3px; }
-.regions input { appearance: none; position: absolute; inset: 0; margin: 0; outline: none; cursor: pointer; }
+.regions { display: flex; flex-wrap: wrap; gap: 0 1.5rem; border-bottom: 1px solid var(--platform); }
+.regions label { position: relative; display: grid; place-content: center; min-width: 2.75rem; min-height: 2.75rem; color: var(--muted); font-weight: 600; }
+.regions label:has(:checked) { color: var(--ink); box-shadow: inset 0 -0.1875rem var(--ink); }
 .page .moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .page .moves button { padding: 0; justify-self: stretch; }
 .picker .map { position: relative; height: 38vh; min-height: 13rem; margin: 0; }
 .where { font-weight: 600; }
 .pin-here { width: 1.75rem; height: 1.75rem; border: 0.375rem solid var(--line); border-radius: 50%; background: var(--board); pointer-events: none; }
-.tastes a { display: flex; align-items: center; min-height: 2.75rem; }
 .page .form { padding: 0; }
 .page .make { min-height: 3.5rem; border: 0; background: var(--ink); justify-self: stretch; }
 .page .popup-list { list-style: none; display: grid; gap: 1rem; padding: 0; }
-.popup-list li { padding: 0.875rem 1rem; border-left: 0.5rem solid var(--line); background: var(--platform); }
+.popup-list li { padding: 0.875rem 1rem; border-radius: 0.5rem; background: var(--platform); }
 .page .popup-list h2 { margin: 0; font-size: 1.25rem; }
-.popup-list a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+/* 글 속이 아니라 홀로 놓인 링크 */
+:is(.popup-list a, .alone) { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
 /* 지도는 위에 붙어 있고 일정이 아래로 지나간다. 넓은 화면에서는 옆에 붙는다. */
-.course { --covered: max(25vh, 10rem); }
-.map { position: sticky; top: 0; z-index: 2; height: 25vh; min-height: 10rem; margin: 0 -1.25rem; background: var(--platform); isolation: isolate; }
+.course { --covered: max(25vh, 160px); }
+.map { position: sticky; top: 0; z-index: 2; height: 25vh; min-height: 160px; margin: 0 -1.25rem; background: var(--platform); isolation: isolate; }
 .map > div { width: 100%; height: 100%; }
+/* 카카오맵은 축척과 로고의 폭을 content-box로 셈한다. */
+.map > div :not(.node) { box-sizing: content-box; }
+.map-wait { position: absolute; inset: 0; display: grid; place-content: center; font-size: 0.875rem; color: var(--muted); }
 .node { position: relative; min-width: 2.5rem; height: 2.5rem; padding: 0 0.375rem; border: 0.25rem solid var(--line); border-radius: 1.25rem; background: var(--board); color: var(--ink); white-space: nowrap; font: 400 1.25rem/1 var(--font-sign), sans-serif; cursor: pointer; }
 /* 보이는 크기는 40px이지만 44px까지 눌린다. */
 .node::after { content: ''; position: absolute; inset: -0.375rem; }
 .node[aria-pressed='true'] { background: var(--line); color: var(--board); }
 
 /* 초점이 가면 위의 지도와 아래 알림에 가리지 않는 곳까지 민다. */
-:is(.stops, .remake, .save) :is(a, button, summary) { scroll-margin: calc(var(--covered) + 1rem) 0 5rem; }
+:is(.stops, .remake, .save) :is(a, button, summary) { scroll-margin-top: calc(var(--covered) + 1rem); }
 .stops { position: relative; isolation: isolate; list-style: none; padding: 1.5rem 0; }
 /* 지나온 노선은 진하고 남은 노선은 옅다. 길이는 use-ride.ts가 넣는다. 열차는 역 뒤로 지나간다. */
 .stops::before { content: ''; position: absolute; z-index: 1; left: 1rem; top: var(--from, 0); width: 0.5rem; height: var(--ride, 0); background: var(--line); }
 .stops::after, .demo-line::after { content: ''; position: absolute; left: 0.5rem; width: 1.5rem; height: 2.25rem; border: 0.1875rem solid var(--board); border-radius: 0.5rem; background: linear-gradient(var(--board) 0 0) 50% 0.375rem / 0.75rem 0.4375rem no-repeat var(--ink); }
-.stops::after { z-index: 1; top: var(--from, 0); transform: translateY(calc(var(--ride, 0px) - 50%)); }
+.stops::after { z-index: 1; height: 1.875rem; top: var(--from, 0); transform: translateY(calc(var(--ride, 0px) - 50%)); }
 .stops .node { z-index: 2; transition: background-color 0.2s, color 0.2s; }
 @media (prefers-reduced-motion: reduce) { .stops::after { display: none; } .stops .node { transition: none; } }
 .stop { position: relative; display: grid; grid-template-columns: 2.5rem 1fr; column-gap: min(1rem, 4vw); padding-bottom: 0.75rem; scroll-margin: calc(var(--covered) + 1rem) 0 1rem; }
@@ -248,17 +325,29 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .leg { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: 0.5rem; color: var(--muted); }
 .plan > .hint { margin-bottom: 1.5rem; }
 .stop-body { min-width: 0; }
-.stop summary { position: relative; display: grid; gap: 0.125rem; padding: 0 min(2rem, 8vw) 0.5rem 0; list-style: none; cursor: pointer; }
+.stop summary { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(7.25rem, 30vw); grid-template-rows: auto auto 1fr; gap: 0.125rem min(0.75rem, 3vw); padding-bottom: 0.5rem; list-style: none; cursor: pointer; }
+.stop summary > * { grid-column: 1; }
+/* 변경 금지 사진이 많다. 자르거나 모서리를 둥글리지 않는다. */
+.stop .small { grid-area: 1 / 2 / 4; }
+.small { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: var(--platform); }
+.none { display: grid; place-content: center; justify-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted); }
+.stop [open] > summary { grid-template-columns: minmax(0, 1fr); }
+.stop [open] .small { display: none; }
 .stop summary::-webkit-details-marker { display: none; }
-.stop summary::after { content: ''; position: absolute; right: 0.375rem; top: 2.25rem; width: 0.625rem; height: 0.625rem; border: solid var(--ink); border-width: 0 0.125rem 0.125rem 0; transform: rotate(45deg); }
-.stop [open] > summary::after { transform: translateY(0.3rem) rotate(225deg); }
+.stop h2::after { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0.2rem 0.625rem; border: solid var(--ink); border-width: 0 0.125rem 0.125rem 0; transform: rotate(45deg); }
+.stop [open] h2::after { transform: translateY(0.25rem) rotate(225deg); }
 .more { display: grid; gap: 0.5rem; padding-bottom: 1rem; }
 .photo img { display: block; width: 100%; max-height: 16rem; aspect-ratio: auto 3 / 2; object-fit: contain; object-position: left; }
 .photo figcaption { margin-top: 0.25rem; font-size: 0.875rem; color: var(--muted); }
 .pinned { font-weight: 600; }
 .stop[data-selected='true'] h2 { text-decoration: underline 0.15em var(--line); text-underline-offset: 0.25em; }
 .time { font-weight: 600; font-variant-numeric: tabular-nums; }
-.stop h2 { font-size: 1.375rem; line-height: 1.35; font-weight: 600; }
+.time > span:last-child { margin-left: 0.25rem; font-weight: 400; font-size: 0.875rem; color: var(--muted); }
+.kind { display: inline-flex; align-items: center; gap: 0.375rem; }
+:is(.stop, .preview) .dot { width: 1.25rem; height: 1.25rem; font-size: 0.75rem; }
+.open { padding-top: 1rem; font-weight: 600; }
+.open:empty { display: none; }
+.stop h2 { font-size: 1.25rem; line-height: 1.35; font-weight: 600; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .unsure { color: var(--unsure); font-weight: 600; }
 .source { white-space: pre-line; font-size: 0.9375rem; }
@@ -267,27 +356,29 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .report { display: grid; justify-items: start; gap: 0.5rem; }
 .report-open { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
 .report-open[aria-disabled='true'] { cursor: progress; }
-.report .hint:empty { position: absolute; }
 .edit { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.edit button { padding: 0 0.75rem; }
-.edit button:disabled { border-color: var(--platform); color: var(--muted); cursor: default; }
+.edit button:disabled { background: none; color: var(--muted); cursor: default; }
 .edit button:not(.pin)[aria-disabled='true'] { color: var(--muted); cursor: progress; }
 .pin[aria-pressed='true'] { background: var(--ink); color: var(--board); }
 .pin[aria-pressed='true']::before { content: '✓ '; }
 .pin[aria-pressed='true'][aria-disabled='true'] { background: var(--muted); color: var(--board); }
 .options { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
-.options button { display: grid; text-align: left; padding: 0.625rem 1rem; border: 0; border-radius: 0.25rem; background: var(--platform); cursor: pointer; }
+.options button { display: grid; text-align: left; padding: 0.625rem 1rem; border: 0; border-radius: 0.5rem; background: var(--platform); cursor: pointer; }
 .options span { font-size: 0.9375rem; }
 .remake { display: grid; gap: 0.5rem; padding-bottom: 1.5rem; }
-.remake button { min-height: 3rem; border: 1px solid var(--ink); border-radius: 0.25rem; background: none; cursor: pointer; }
-.remake button[aria-disabled='true'] { border-color: var(--muted); color: var(--muted); cursor: progress; }
+.remake button { min-height: 3rem; border: 0; border-radius: 0.5rem; background: var(--platform); cursor: pointer; }
+:is(.remake, .preview-day) button[aria-disabled='true'] { color: var(--muted); cursor: progress; }
 /* 어디를 고치든 결과가 보이도록 화면 아래에 붙는다. */
-.said { position: sticky; bottom: 0; z-index: 2; margin: 0 -1.25rem; padding: 0.75rem 1.25rem; background: var(--ink); color: var(--board); }
-.said:empty { padding: 0; }
+.said { position: sticky; bottom: var(--menu); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0 -1.25rem; padding: 0 1.25rem; background: var(--ink); color: var(--board); font-size: min(1rem, 5vw); }
+.said p { flex: 1 1 8rem; }
+.said p:not(:empty) { padding: 0.75em 0; }
+/* 글자를 키우면 막대가 일정을 더 가리므로 글자는 화면 너비로, 높이는 px로 막는다. */
+.said button { margin-left: auto; min-height: 44px; margin-right: -0.5rem; padding: 0 0.5rem; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
+.said button:focus-visible { outline-color: var(--board); outline-offset: -4px; }
 
 .footer { padding-block: 1.5rem 2.5rem; font-size: 0.875rem; color: var(--muted); }
 .links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.footer a { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; }
 
 /* 가로로 눕힌 휴대폰에서는 붙어 있는 지도가 일정을 가린다. rem이면 글자를 키운 세로 휴대폰도 걸리므로 px로 쓴다. */
 @media (max-height: 480px) and (max-width: 59.99rem) {
@@ -295,14 +386,85 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .course .map { position: relative; height: 70vh; }
 }
 /* 버튼은 지도와 달리 em으로 쓴다. 글자를 키우면 버튼과 기다림 표시가 양식을 거의 다 가린다. */
-@media (max-height: 30em) { .submit { position: static; } }
+@media (max-height: 30em) {
+  :root { --menu: 0rem; }
+  .submit { position: static; }
+  .menu { position: static; order: 1; flex-basis: 100%; height: auto; min-height: 3.5rem; }
+}
+/* 글자를 크게 키웠을 때. 이름이 겹치는 노선은 줄바꿈되는 목록으로, 나란한 칸은 한 줄에 하나씩 놓는다. */
+@container (max-width: 17rem) {
+  .days { grid-template-columns: minmax(0, 1fr); }
+  .page .moves { grid-template-columns: repeat(2, 1fr); }
+}
+@container (max-width: 14.5rem) {
+  .line { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; }
+  .line .station { display: flex; align-items: center; }
+  .line .station::before, .line .station::after { display: none; }
+  .submit, .stop summary { grid-template-columns: minmax(0, 1fr); }
+  /* 버튼은 양식을 가리지 않게 붙이지 않는다. 사진은 카드를 펴면 나온다. */
+  .submit { position: static; }
+  .stop .small { display: none; }
+}
 
+.preview { display: none; }
 @media (min-width: 60rem) {
-  body:has(.course) :is(main, .footer, .account) { max-width: 72rem; }
+  :root { --menu: 0rem; }
+  .bar, .footer, .wide { max-width: none; }
+  .bar { min-height: 4.25rem; }
+  .menu { position: static; display: flex; height: auto; border: 0; }
+  .menu a { min-height: 2.75rem; padding: 0 0.875rem; font-size: 1rem; }
+  .menu svg { display: none; }
+  .menu [aria-current] { color: var(--ink); box-shadow: inset 0 -0.1875rem var(--line); }
+  main:not(.page) > .make { max-width: 25rem; }
+  /* 왼쪽에 조건과 소개, 오른쪽에 예시. 소개를 읽는 동안 예시는 붙어 있는다. */
+  .wide { padding-right: 0; }
+  #make:not([hidden]) { display: grid; grid-template-columns: 27.5rem minmax(0, 1fr); column-gap: 1.25rem; }
+  #make > * { grid-column: 1; min-width: 0; }
+  #make > .preview { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: calc(100vh - 4.25rem); background: var(--platform); }
+  .preview > .hint { place-self: center; padding: 1.25rem; }
+  .preview .map { position: relative; height: auto; min-height: 0; margin: 0; }
+  .preview-day { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem 1rem; padding: 1rem 1.25rem; background: var(--board); }
+  .preview-day h2 { font-size: 1.0625rem; font-weight: 600; }
+  .preview-day button { min-height: 2.75rem; padding: 0 0.875rem; border: 0; border-radius: 0.5rem; background: var(--platform); font-weight: 600; cursor: pointer; }
+  .preview-day > :is(ol, .hint) { grid-column: 1 / -1; }
+  .preview-day ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 10rem); gap: 0.75rem; list-style: none; }
+  .preview-day li { display: grid; align-content: start; font-size: 0.9375rem; line-height: 1.45; }
+  .preview-day time { margin-top: 0.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .preview-day strong { font-weight: 600; }
+  .preview-day .unsure { color: var(--unsure); font-size: 0.875rem; }
+  .preview-day [data-selected='true'] strong { text-decoration: underline var(--line) 0.1875rem; text-underline-offset: 0.25rem; }
+  .submit { grid-template-columns: 1fr; }
+  .submit .sample { display: none; }
   .course { --covered: 0rem; }
-  .course-body { display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 1fr); column-gap: 3rem; align-items: start; }
-  .course-body > .notice { grid-column: 1 / -1; }
-  .plan { grid-column: 1; }
-  .course-body > .map { grid-column: 2; grid-row: 1; top: 1rem; height: calc(100vh - 5rem); margin: 0; }
+  /* 왼쪽에 일정, 오른쪽 끝까지 지도. 지도가 모든 줄에 걸쳐 있어 스크롤하는 동안 붙어 있는다. */
+  .course { display: grid; grid-template-columns: 27.5rem minmax(0, 1fr); column-gap: 1.25rem; }
+  .course-body { display: contents; }
+  .course > *, .course-body > * { grid-column: 1; min-width: 0; }
+  .course-body > :is(.map, .notice) { grid-column: 2; grid-row: 1 / span 20; }
+  .course-body > .map { height: 100vh; margin: 0; }
+  .course-body > .notice { align-self: start; margin-right: 1.25rem; }
+  .preview > .notice { place-self: center; margin: 1.25rem; background: var(--board); }
   .plan .stops { padding-top: 0; }
+}
+
+/* 마우스를 올리면 버튼은 글자색으로 옅게 물들고 글은 밑줄로 답한다. 손가락으로 누른 뒤에 남지 않게 마우스에만 쓴다. */
+@media (hover: hover) {
+  :is(button, .make, .today a, .saved-list a, .near-days label, .tastes label):hover:not(:disabled, [aria-disabled='true']) { background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0); }
+  :is(.menu a, .logo, .regions label, .station):hover, .details summary:hover strong, .stop summary:hover h2 { text-decoration-line: underline; text-underline-offset: 0.25em; }
+  a:hover { text-decoration-thickness: 0.125em; }
+}
+
+/* 대비를 높이는 설정에서는 옅은 배경으로만 구별하던 것에 테두리를 준다. :where여야 초점 표시를 덮지 않는다. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :where(button:not(:disabled, .node, .near, .report-open), .make, .today a, .near-days label, .tastes label, .time-field, .saved-list a, .popup-list li, .ask, .said:has(button, p:not(:empty))) { outline: 1px solid; outline-offset: -1px; }
+}
+@media (prefers-contrast: more) {
+  :root { --muted: color-mix(in srgb, var(--ink) 85%, var(--board)); }
+  .menu, .submit, .story, .details, .regions, .must :is(ul, ol, li) { border-color: var(--muted); }
+}
+/* 윈도우의 고대비 테마는 배경색과 그림자를 지운다. 고른 것과 노선을 테마의 색으로 다시 칠한다. */
+@media (forced-colors: active) {
+  :is(.station, .stop, .stops, .demo-area, .demo-line, .riding)::before { background: CanvasText; }
+  :is(.near-days, .regions, .tastes) label:has(:checked), .station input:checked, .menu [aria-current], :is(.pin, .node)[aria-pressed='true'] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  [aria-disabled='true']:not([aria-pressed='true']) { color: GrayText !important; }
 }

@@ -45,10 +45,8 @@ test('로그인해야 팝업을 고르고 등록할 수 있다', async ({ page }
   await expect(page.getByRole('list', { name: '일정' })).toBeVisible()
   expect(sent!.tastes).toEqual(['food', 'cafe', 'popup'])
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
-  await page.getByRole('link', { name: '내 팝업 관리' }).click()
+  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: '내 팝업' }).click()
   await expect(main(page)).toContainText('등록한 팝업이 없습니다.')
-  await page.goto('/courses')
-  await expect(main(page).getByRole('link', { name: '내 팝업' })).toHaveAttribute('href', '/popups')
 })
 
 test('지도에서 위치를 골라 등록하고, 이어서 하나 더 등록한다', async ({ page }) => {
@@ -101,6 +99,7 @@ test('위치를 고르지 않으면 보내지 않고, 서버가 거절하면 쓴
   await page.getByLabel('끝나는 날').fill('2020-01-02')
   await page.getByRole('button', { name: '등록', exact: true }).click()
   await expect(main(page).getByRole('alert')).toHaveText('지도에서 위치를 골라 주세요.')
+  await expect(where(page)).toBeFocused()
   expect(sent).toBe(0)
   await clickMap(page, 37.5446, 127.0557)
   await page.getByRole('button', { name: '등록', exact: true }).click()
@@ -133,7 +132,7 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
   await page.unrouteAll()
   await page.route('**/dapi.kakao.com/**', (route) => route.abort())
   await page.goto('/popups/new')
-  await expect(main(page)).toContainText('지도를 불러오지 못했습니다. 아래 버튼으로 위치를 옮겨 주세요.')
+  await expect(main(page)).toContainText('지도를 불러오지 못했습니다. “북쪽으로” 같은 방향 버튼으로 위치를 옮겨 주세요.')
   await page.getByLabel('이름').fill('키보드 팝업')
   await page.getByLabel('끝나는 날').fill('2099-12-28')
   await expect(main(page)).toContainText('역에서 1km 안이면 성수 코스에')
@@ -149,6 +148,20 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
   await page.getByRole('button', { name: '등록', exact: true }).press('Enter')
   await expect(items(page)).toContainText('종로3가역에서 북동쪽으로 약 110m')
   await expect(items(page)).toContainText('영업시간 미확인')
+})
+
+test('Tab으로 옮겨 다녀도 초점이 아래 메뉴에 가리지 않는다', async ({ page }) => {
+  await owner(page)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.goto('/popups/new')
+  await page.waitForLoadState('networkidle')
+  await page.getByLabel('이름').focus()
+  const submit = page.getByRole('button', { name: '등록', exact: true })
+  for (let i = 0; i < 40 && !(await submit.evaluate((el) => el === document.activeElement)); i += 1) {
+    await page.keyboard.press('Tab')
+    await expect.poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().bottom - document.querySelector('.menu')!.getBoundingClientRect().top)).toBeLessThanOrEqual(0)
+  }
+  await expect(submit).toBeFocused()
 })
 
 test('고치고, 두 번 눌러 삭제한다. 끝난 것도 목록에 남고 남의 것은 없는 것으로 보인다', async ({ page }) => {
@@ -191,7 +204,7 @@ test('공유한 코스에는 이름과 끝나는 날만 보이고 링크는 없�
   await fakeMap(guest)
   await guest.goto(`/s/${shareId}`)
   const item = main(guest).getByRole('list', { name: '일정' }).getByRole('listitem')
-  for (const text of ['향수 팝업', '팝업', '12/28까지', '휴무일 미확인']) await expect(item).toContainText(text)
+  for (const text of ['향수 팝업', '팝업', '12/28까지', '쉬는 날을 확인하세요']) await expect(item).toContainText(text)
   expect(await guest.content()).not.toContain('brand.example')
   await guest.context().close()
 })

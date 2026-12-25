@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { groupPins, pinText } from '../lib/group-pins'
+import { groupPins, pinName, pinText } from '../lib/group-pins'
 import { legKey, type Routes } from '../lib/real-course'
 import type { PlannedStop } from '../server/plan-course'
 import { loadSdk, type KakaoMap, type Overlay } from './kakao-sdk'
@@ -61,7 +61,7 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
           button.type = 'button'
           button.className = 'node'
           button.textContent = pinText(group)
-          button.setAttribute('aria-label', group.map((i) => `${i + 1}번 ${stops[i].title}`).join(', '))
+          button.setAttribute('aria-label', pinName(group, stops.map(({ title }) => title)))
           button.onclick = () => {
             const { selected: now, onSelect: select } = latest.current
             const next = group[(now === null ? 0 : group.indexOf(now) + 1) % group.length]
@@ -95,9 +95,10 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
 
   useEffect(() => drawn.current?.draw(routes), [routes])
 
-  if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 일정의 카카오맵 링크로 위치를 볼 수 있습니다.</p>
+  if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 위치는 자세한 일정의 카카오맵 링크로 볼 수 있습니다.</p>
   return (
     <section aria-label="지도" className="map">
+      {!ready && <p className="map-wait">지도를 불러오고 있습니다.</p>}
       <div ref={box} />
       {/* 묶인 핀은 이름이 그대로라, 눌러서 고른 장소를 따로 알린다. */}
       <p className="unseen" role="status">{selected !== null && selected === pressed && `${selected + 1}번 ${stops[selected].title}`}</p>

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { db } from '../src/server/db'
 import { signIn } from '../test/setup/auth'
-import { course } from './course-fixture'
+import { course, translate } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 const updatedAt = new Date('2027-01-02T16:00:00Z') // 서울 1월 3일
@@ -83,7 +83,7 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   await expect(main.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()
   await expect(guest).toHaveTitle('성수 하루코스')
   await expect(main.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
-  await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })).toBeVisible()
+  await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '1·2·3번 제주국수, 성수연방' })).toBeVisible()
   await expect(main).toContainText('1월 3일에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.')
   for (const name of [/앞으로$/, /바꾸기$/, /고정$/, /저장/, /삭제/, /공유/]) await expect(main.getByRole('button', { name })).toHaveCount(0)
   await main.locator('summary').first().click()
@@ -98,7 +98,11 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   for (const gone of [url, url.replace(/[^/]+$/, 'x')]) {
     await guest.goto(gone)
     await expect(main).toContainText('공유가 끝났거나 없는 코스입니다.')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('공유한 코스')
   }
+  await guest.goto(page.url())
+  await expect(main).toContainText('저장한 코스를 보려면 로그인하세요.')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('내 코스')
   await guest.context().close()
 })
 
@@ -217,6 +221,9 @@ test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날�
   await db.savedCourse.update({ where: { id }, data: { shareId, date: today, stops: [first, { ...second, start: 800, end: 860 }] } })
   await page.clock.install({ time: at('11:00') })
   await page.goto(`/courses/${id}`)
+  await expect(now).toBeVisible()
+  // 오늘 안내가 지도를 아래로 밀어내지 않는다.
+  expect((await page.getByRole('region', { name: '지도' }).boundingBox())!.y).toBeLessThan(300)
   await page.clock.runFor(30_000)
   await expect(now).toContainText('12:00에 시작합니다.')
   for (const [time, text] of [['12:10', '13:11에 출발, 성수연방까지 걸어서 9분'], ['13:15', '13:20까지 도착'], ['13:30', '14:20에 코스가 끝납니다.'], ['14:20', '오늘 코스가 끝났습니다.']]) {
@@ -240,8 +247,7 @@ test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날�
 test('방금 만든 오늘 코스에도 지금 할 일이 있다', async ({ page }) => {
   await page.clock.install({ time: new Date(`${new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)}T09:00:00+09:00`) })
   await page.goto('/')
-  const date = page.getByLabel('날짜')
-  await date.fill((await date.getAttribute('min'))!)
+  await page.getByRole('radio', { name: '오늘' }).check()
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.getByRole('button', { name: '코스 만들기' }).click()
@@ -256,10 +262,29 @@ test('홈 화면에 추가할 이름과 아이콘이 있다', async ({ page, req
   expect((await request.get((await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!)).ok()).toBe(true)
 })
 
+test('브라우저 번역을 켠 채로 공유를 켜고 꺼도 목록에 바로 보인다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.goto('/courses')
+  const link = page.getByRole('link', { name: /성수 하루코스/ })
+  await expect(link).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await translate(page)
+  for (const [button, shown] of [['공유 링크 만들기', 1], ['공유 끄기', 0]] as const) {
+    await link.click()
+    await expect(page).toHaveURL(`/courses/${id}`)
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByRole('button', { name: shown ? '공유 끄기' : '공유 링크 만들기' })).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL('/courses')
+    await expect(link).toBeVisible()
+    await expect(link.getByText('공유 중')).toHaveCount(shown)
+  }
+})
+
 test('공유를 켜고 꺼도 지도를 다시 그리지 않고 고른 장소가 남는다', async ({ page }) => {
   const [id] = await owner(page)
   await page.goto(`/courses/${id}`)
-  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })
+  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1·2·3번 제주국수, 성수연방' })
   await pin.click()
   await pin.evaluate((el) => { el.dataset.kept = 'yes' })
   for (const name of ['공유 링크 만들기', '공유 끄기']) {

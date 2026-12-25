@@ -19,7 +19,7 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
   const chosenId = useId()
 
   async function load() {
-    if (loading.current || places) return
+    if (loading.current) return
     loading.current = true
     setFailed(false)
     try {
@@ -28,7 +28,7 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
       setPlaces(await response.json())
     } catch {
       setFailed(true)
-    } finally {
+      // 받았으면 풀지 않는다. 다시 그려지기 전에 글자를 치면 또 받는다.
       loading.current = false
     }
   }
@@ -65,14 +65,14 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
       {/* 찾은 곳이 길어도 밀리지 않고, 찾기 칸 다음에 바로 '넣기'로 가게 위에 둔다. */}
       {ids.length > 0 && (
         <div>
-          <h2 id={chosenId}>넣은 곳 {ids.length}/{MAX_MUST}</h2>
+          <h2 id={chosenId}>{`넣은 곳 ${ids.length}/${MAX_MUST}`}</h2>
           <ol aria-labelledby={chosenId}>
             {ids.map((id, i) => {
               const place = places?.find((each) => each.id === id)
               const title = place?.title ?? `꼭 갈 곳 ${i + 1}번`
               return (
                 <li key={id}>
-                  <p><strong>{i + 1}. {title}</strong> {place && <span id={`must-${id}`}>{TASTE_NAMES[place.taste]}, {place.address}</span>}</p>
+                  <p><strong>{`${i + 1}. ${title}`}</strong> {place && <span id={`must-${id}`}>{TASTE_NAMES[place.taste]}, {place.address}</span>}</p>
                   <button type="button" aria-label={`${title} 빼기`} aria-describedby={`must-${id}`} onClick={() => change(ids.filter((each) => each !== id), `뺌: ${title}`)}>빼기</button>
                 </li>
               )
@@ -91,7 +91,7 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
           />
         </label>
       ) : <p ref={full} tabIndex={-1}>{MAX_MUST}곳까지 넣을 수 있습니다. 바꾸려면 하나를 빼 주세요.</p>}
-      <p className="hint" role="status">{failed ? '장소 목록을 받지 못했습니다.' : said || waiting || count}</p>
+      <p className="hint" role="status">{failed ? '장소 목록을 받지 못했습니다. 연결을 확인하고 다시 받아 주세요.' : said || waiting || count}</p>
       {failed && <button type="button" onClick={() => { (input.current ?? full.current)?.focus(); load() }}>다시 받기</button>}
       {!!found?.length && (
         <ul aria-label="찾은 곳">

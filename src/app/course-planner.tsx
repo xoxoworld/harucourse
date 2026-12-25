@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { keepDraft, openCourse, takeDraft, type Draft } from '../lib/course-draft'
-import type { CourseRequest } from '../lib/course-request'
+import { sampleUrl, type CourseRequest } from '../lib/course-request'
+import { HOME_AGAIN } from '../lib/go-home'
 import type { CourseResult } from '../server/make-course'
 import { CourseForm } from './course-form'
 import { CourseView, type Resumed } from './course-view'
+import { loadSdk } from './kakao-sdk'
 import type { Account } from './save-course'
 import { Story } from './story'
 
@@ -55,9 +57,11 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     setPending(kind)
     setError('')
     setStopped(false)
+    // 코스를 기다리는 동안 지도도 받아 둔다. 실패는 지도를 그릴 때 알린다.
+    loadSdk().catch(() => {})
     const { signal } = (asking.current = new AbortController())
     try {
-      const response = await fetch(kind === 'sample' ? '/api/courses/sample' : '/api/courses', { method: 'POST', body: JSON.stringify(request), signal })
+      const response = await (kind === 'sample' ? fetch(sampleUrl(request), { signal }) : fetch('/api/courses', { method: 'POST', body: JSON.stringify(request), signal }))
       const body = await response.json()
       if (response.ok) {
         setMade({ request, course: body })
@@ -76,6 +80,12 @@ export function CoursePlanner({ first, last, account }: { first: string; last: s
     flushSync(() => setMade(null))
     formHeading.current?.focus()
   }
+
+  useEffect(() => {
+    if (!made) return
+    window.addEventListener(HOME_AGAIN, back)
+    return () => window.removeEventListener(HOME_AGAIN, back)
+  }, [made])
 
   return (
     <>

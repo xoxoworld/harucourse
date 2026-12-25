@@ -45,7 +45,7 @@ export default function Privacy() {
       <h2>문의</h2>
       <p>내 정보를 보거나 고치거나 지워 달라는 요청은 <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>로 보내 주세요. 로그인할 수 없어 탈퇴하지 못할 때도 이 메일로 알려 주세요. 로그인에 쓴 이메일 주소를 적어 주시면 본인인지 확인한 뒤 처리합니다. 받은 메일은 요청을 처리하는 데만 씁니다.</p>
       <p>그 밖의 문의는 <a href={CONTACT_URL} target="_blank" rel="noopener">GitHub 이슈</a>에 남겨 주세요. 글을 쓰려면 GitHub 계정이 필요하고, 누구나 볼 수 있는 곳이니 이메일이나 전화번호는 적지 마세요. 로그인은 만 14세 이상만 할 수 있습니다.</p>
-      <p><Link href="/">코스 만들기</Link></p>
+      <p><Link href="/" className="alone">코스 만들기</Link></p>
     </main>
   )
 }

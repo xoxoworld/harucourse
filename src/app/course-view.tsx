@@ -5,14 +5,15 @@ import { flushSync } from 'react-dom'
 import type { Problem } from '../lib/course'
 import type { CourseRequest } from '../lib/course-request'
 import { openCourse, type Draft } from '../lib/course-draft'
-import { cannotVisit, clock, courseTitle, dayText, hoursLabel, travelText } from '../lib/course-text'
+import { cannotVisit, hoursLabel, openText, travelText } from '../lib/course-text'
 import { move, reschedule, toEditPlace, type EditPlace } from '../lib/edit-course'
 import { routeNote, withRoutes } from '../lib/real-course'
 import type { CourseResult } from '../server/make-course'
 import type { PlannedCourse, PlannedStop } from '../server/plan-course'
+import { CourseHead } from './course-head'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
-import { StopItem } from './stop-item'
+import { PhotoCredit, StopItem } from './stop-item'
 import { Today } from './today'
 import { useRide } from './use-ride'
 import { useRoutes } from './use-routes'
@@ -25,16 +26,18 @@ const DROPPED: Partial<Record<Problem['reason'], string>> = {
   'bad-stay': '머무는 시간이 맞지 않아 뺀 곳',
 }
 
-/** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin이 정한다. */
-function focusOn(button: HTMLButtonElement) {
-  button.focus({ preventScroll: true })
-  button.scrollIntoView({ block: 'nearest' })
+/** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin과 scroll-padding이 정한다. */
+function focusOn(target: HTMLElement) {
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'nearest' })
 }
 
 const NOT_SIGNED_IN = '로그인하지 않아 저장하지 않았습니다.'
 
 /** 로그인하러 다녀온 코스. login이 done이면 바로 저장한다. 위쪽 버튼으로 로그인했으면 null이다. */
 export type Resumed = Pick<Draft, 'start' | 'saved'> & { login: string | null }
+
+type Version = { course: Omit<CourseResult, 'source'>; stops: PlannedStop[]; start: number }
 
 type Props = {
   request: CourseRequest
@@ -46,7 +49,7 @@ type Props = {
 
 export function CourseView({ request, course: first, account, resumed, onBack }: Props) {
   // 다시 짜면 새로 받은 코스로 바뀐다.
-  const [course, setCourse] = useState<Omit<CourseResult, 'source'>>(first)
+  const [course, setCourse] = useState<Version['course']>(first)
   const { dropped, notice } = course
   // 어림값으로 짠 코스다. 고치기와 저장은 이것으로 하고, 실제 길은 화면에만 보탠다.
   const [stops, setStops] = useState(course.stops)
@@ -67,6 +70,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const [options, setOptions] = useState<{ index: number; places: EditPlace[] } | null>(null)
   // 꼭 갈 곳은 고정해 둔다. 아니면 "모두 다시 짜기"가 지금 코스의 곳을 피하면서 꼭 갈 곳부터 뺀다.
   const [pinned, setPinned] = useState(() => first.stops.map(({ placeId }) => placeId).filter((id) => request.must?.includes(id)))
+  // 고치기 전의 코스들. 맨 뒤부터 되돌린다. index는 고친 자리이고, 다시 짜기에는 없다.
+  const [past, setPast] = useState<(Version & { name: string; index?: number })[]>([])
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState<{ id: string; stops: PlannedStop[] | null } | null>(
     resumed?.saved ? { id: resumed.saved.id, stops: resumed.saved.changed ? null : first.stops } : null,
@@ -80,24 +85,46 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const remakeButton = useRef<HTMLButtonElement>(null)
   const [waiting, setWaiting] = useState(false)
 
+  /** 고른 번호와 펼친 후보는 앞 코스의 것이라 함께 지운다. */
+  function show(next: Version) {
+    setCourse(next.course)
+    setStops(next.stops)
+    setStart(next.start)
+    setSelected(null)
+    setOptions(null)
+  }
+
   /** 갈 수 있을 때만 바꾼다. */
-  function apply(places: EditPlace[], done: string) {
+  function apply(name: string, index: number, places: EditPlace[], done: string) {
     const result = reschedule({ date: request.date, start, end: request.end }, places)
     // 바뀐 자리의 버튼으로 초점을 옮길 수 있게 바로 그린다.
     flushSync(() => {
       setSaid(result.ok ? done : cannotVisit(result.title, result.reason))
       if (result.ok) {
-        setStops(result.stops)
-        setSelected(null)
-        setOptions(null)
+        setPast([...past, { name, index, course, stops, start }])
+        show({ course, stops: result.stops, start })
       }
     })
     return result.ok
   }
 
+  function undo() {
+    if (busy.current) return
+    const last = past.at(-1)!
+    flushSync(() => {
+      setPast(past.slice(0, -1))
+      show(last)
+      // 되돌리면 없어지는 곳은 고정도 푼다.
+      setPinned(pinned.filter((id) => last.stops.some(({ placeId }) => placeId === id)))
+      setSaid(`${last.name}를 되돌렸습니다.`)
+    })
+    if (last.index === undefined) heading.current?.focus()
+    else focusOn(items.current[last.index]!.querySelector('summary')!)
+  }
+
   function moveStop(index: number, by: -1 | 1) {
     if (busy.current) return
-    if (!apply(move(stops.map(toEditPlace), index, by), `${index + by + 1}번으로 옮김: ${stops[index].title}`)) return
+    if (!apply('옮기기', index, move(stops.map(toEditPlace), index, by), `${index + by + 1}번으로 옮김: ${stops[index].title}`)) return
     const [earlier, later] = items.current[index + by]!.querySelectorAll<HTMLButtonElement>('.move')
     const [same, other] = by < 0 ? [earlier, later] : [later, earlier]
     focusOn(same.disabled ? other : same)
@@ -137,7 +164,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   }
 
   function swap(index: number, place: EditPlace) {
-    if (!busy.current && apply(stops.map(toEditPlace).with(index, place), `${index + 1}번을 바꿈: ${place.title}`)) {
+    if (!busy.current && apply('바꾸기', index, stops.map(toEditPlace).with(index, place), `${index + 1}번을 바꿈: ${place.title}`)) {
       const item = items.current[index]!
       item.querySelector('details')!.open = true
       focusOn(item.querySelector<HTMLButtonElement>('.swap')!)
@@ -163,11 +190,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
     }, '다시 짜고 있습니다. 1분 넘게 걸릴 수도 있습니다.', undefined, remaking.current.signal)
     setWaiting(false)
     if (!made) return
-    setCourse({ ...made, notice: null })
-    setStops(made.stops)
-    setStart(made.stops[0].start)
-    setSelected(null)
-    setOptions(null)
+    setPast([...past, { name: '다시 짜기', course, stops, start }])
+    show({ course: { ...made, notice: null }, stops: made.stops, start: made.stops[0].start })
     setSaid('다시 짰습니다.')
     heading.current?.focus()
   }
@@ -218,11 +242,23 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
 
   return (
     <article className="course">
-      <header className="result-head">
-        <h1 ref={heading} tabIndex={-1} className="sign">{courseTitle(request.areaId)}</h1>
-        <p>{dayText(request.date)}, {clock(request.start)}부터 {clock(request.end)}까지</p>
-        <button type="button" className="back" onClick={onBack}>조건 바꾸기</button>
-      </header>
+      <CourseHead ref={heading} areaId={request.areaId} date={request.date} start={request.start} end={request.end}>
+        <div className="tools">
+          <button type="button" onClick={onBack}>조건 바꾸기</button>
+          {stops.length > 0 && (
+            <>
+              {/* 하루 횟수를 쓰는 일이라 바로 하지 않고, 안내가 있는 버튼으로 데려간다. */}
+              <button type="button" onClick={() => focusOn(remakeButton.current!)}>다시 짜기</button>
+              <Suspense>
+                <SaveCourse
+                  account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
+                  onSave={save} onSignIn={signInAndSave}
+                />
+              </Suspense>
+            </>
+          )}
+        </div>
+      </CourseHead>
       <Today date={request.date} stops={shown.stops} now={madeAt} />
       {notice && <p className="notice">{notice}</p>}
 
@@ -235,6 +271,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
             onSelect={go}
           />
           <div className="plan">
+            <p className="open">{openText(shown.stops)}</p>
             <ol ref={list} className="stops" aria-label="일정">
               {shown.stops.map((stop, i) => (
                 <StopItem
@@ -259,13 +296,8 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
                 </StopItem>
               ))}
             </ol>
-            <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
-            <Suspense>
-              <SaveCourse
-                account={account} signedOut={signedOut} savedId={saved?.id ?? null} changed={changed} pending={pending} linkRef={savedLink}
-                onSave={save} onSignIn={signInAndSave}
-              />
-            </Suspense>
+            <PhotoCredit stops={stops} />
+            <p className="hint"><span>{note.basis}</span> <span role="status">{note.change}</span></p>
             <div className="remake">
               <button ref={remakeButton} type="button" aria-disabled={pending || allPinned} onClick={remake}>
                 {pinned.length ? '고정한 곳만 두고 다시 짜기' : '모두 다시 짜기'}
@@ -281,9 +313,12 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
 
       {Object.entries(DROPPED).map(([reason, label]) => {
         const titles = dropped.filter((place) => place.reason === reason).map(({ title }) => title)
-        return <Fragment key={reason}>{titles.length > 0 && <p className="notice">{label}: {titles.join(', ')}</p>}</Fragment>
+        return <Fragment key={reason}>{titles.length > 0 && <p className="notice">{`${label}: ${titles.join(', ')}`}</p>}</Fragment>
       })}
-      <p className="said" role="status">{said}</p>
+      <div className="said">
+        <p role="status">{said}</p>
+        {past.length > 0 && !pending && <button type="button" onClick={undo}>{`${past.at(-1)!.name} 되돌리기`}</button>}
+      </div>
     </article>
   )
 }

@@ -10,8 +10,22 @@ export function clock(minutes: number) {
 }
 
 export function hoursLabel({ hours, restKnown }: Pick<Stop, 'hours' | 'restKnown'>) {
-  if (hours === 'unknown') return '영업시간 미확인'
-  return restKnown ? '이 시각 영업' : '휴무일 미확인'
+  if (hours === 'unknown') return '영업시간을 확인하세요'
+  return restKnown ? '이 시각 영업' : '쉬는 날을 확인하세요'
+}
+
+export const isOpen = ({ hours, restKnown }: Pick<Stop, 'hours' | 'restKnown'>) => hours === 'open' && restKnown
+
+/** 모두 확인됐을 때만 "모두"라고 쓴다. */
+export function openText(stops: Pick<Stop, 'hours' | 'restKnown'>[]) {
+  const open = stops.filter(isOpen).length
+  if (!open) return ''
+  return open === stops.length ? `${open}곳 모두 가는 시각에 문을 엽니다.` : `${stops.length}곳 중 ${open}곳은 가는 시각에 문을 여는 것을 확인했습니다.`
+}
+
+export function stayText(minutes: number) {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60]
+  return [hours && `${hours}시간`, rest && `${rest}분`].filter(Boolean).join(' ')
 }
 
 /** AI는 시각이 정해지기 전에 이유를 쓰고, 그 뒤에 장소가 더해지거나 순서가 바뀐다. 지금 시각·순서와 어긋나면 보여 주지 않는다. */

@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { AREAS, type Area } from './areas'
 
+// zod는 더 빠른 검사기를 만들 수 있는지 eval로 시험한다. 보안 정책이 막아 브라우저에 문제로 남으므로 시험하지 않게 한다.
+z.config({ jitless: true })
+
 export const TASTES = ['shopping', 'food', 'cafe', 'culture', 'popup'] as const
 export type Taste = (typeof TASTES)[number]
 export const TASTE_NAMES: Record<Taste, string> = { shopping: '쇼핑', food: '맛집', cafe: '카페', culture: '전시·명소', popup: '팝업' }
@@ -16,6 +19,10 @@ export const MAX_LENGTH = 12 * 60
 
 /** 시각은 0시부터 지난 분. must는 꼭 갈 곳의 장소 번호 */
 export type CourseRequest = { areaId: Area['id']; date: string; start: number; end: number; tastes: Taste[]; note: string; must?: string[] }
+
+/** 예시 코스의 조건. 동네와 날짜만 달라 주소 하나로 부른다. */
+export const sampleRequest = (areaId: Area['id'], date: string): CourseRequest => ({ areaId, date, start: 12 * 60, end: 19 * 60, tastes: ['food', 'cafe', 'culture'], note: '' })
+export const sampleUrl = ({ areaId, date }: CourseRequest) => `/api/courses/sample/${areaId}/${date}`
 
 const DAY_MS = 86_400_000
 /** 서울은 서머타임이 없어 늘 UTC+9다. */

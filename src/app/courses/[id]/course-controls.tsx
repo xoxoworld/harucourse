@@ -74,8 +74,8 @@ export function CourseControls({ id, title, shareId: first }: { id: string; titl
     <section className="controls" aria-label="코스 관리">
       {shareId ? (
         <>
-          {/* 서버는 앱 주소를 모르므로 브라우저에서 채운다. */}
-          <label>공유 주소<input ref={address} readOnly suppressHydrationWarning value={`${typeof window === 'undefined' ? '' : window.location.origin}/s/${shareId}`} onFocus={(event) => event.target.select()} /></label>
+          {/* 서버는 앱 주소를 모르므로 브라우저에서 채운다. 사파리는 select()를 부르면 초점이 간 칸으로 화면을 옮기지 않는다. */}
+          <label>공유 주소<input ref={address} readOnly suppressHydrationWarning value={`${typeof window === 'undefined' ? '' : window.location.origin}/s/${shareId}`} onFocus={({ target }) => { target.select(); target.scrollIntoView({ block: 'nearest' }) }} /></label>
           <p>
             {canSend && <button type="button" onClick={sendLink}>보내기</button>}
             <button type="button" onClick={copy}>복사</button>
@@ -87,14 +87,14 @@ export function CourseControls({ id, title, shareId: first }: { id: string; titl
       )}
       {asking ? (
         <div className="danger">
-          <p id={warning}>{shareId && '공유한 주소로도 볼 수 없게 됩니다. '}삭제하면 되돌릴 수 없습니다.</p>
+          <p id={warning}>{`${shareId ? '공유한 주소로도 볼 수 없게 됩니다. ' : ''}삭제하면 되돌릴 수 없습니다.`}</p>
           <button type="button" className="destroy" aria-describedby={warning} onClick={remove}>코스 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
         </div>
       ) : (
         <button type="button" autoFocus={asking === false} onClick={() => setAsking(true)}>삭제</button>
       )}
-      <p className="said" role="status">{said}</p>
+      <div className="said"><p role="status">{said}</p></div>
     </section>
   )
 }

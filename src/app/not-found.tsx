@@ -8,7 +8,7 @@ export default function NotFound() {
     <main className="page">
       <h1 className="sign">없는 화면입니다</h1>
       <p>주소가 바뀌었거나 잘못 적힌 것 같습니다.</p>
-      <p><Link href="/">코스 만들기</Link></p>
+      <Link href="/" className="make">코스 만들기</Link>
     </main>
   )
 }
