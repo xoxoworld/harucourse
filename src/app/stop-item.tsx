@@ -3,6 +3,7 @@ import { TASTE_NAMES } from '../lib/course-request'
 import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, reasonText, travelText, untilText } from '../lib/course-text'
 import type { Photo } from '../server/candidates'
 import type { ShownStop } from '../lib/real-course'
+import { ReportPlace } from './report-place'
 
 type Props = { ref?: Ref<HTMLLIElement>; stop: ShownStop; previous?: ShownStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
 
@@ -56,6 +57,7 @@ export function StopItem({ ref, stop, previous, number, last, selected, pinned, 
             {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기`}>카카오맵에서 보기</a>
           </p>
           {children}
+          {stop.taste !== 'popup' && <ReportPlace placeId={stop.placeId} title={stop.title} />}
         </div>
       </details>
     </li>

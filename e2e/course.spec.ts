@@ -325,13 +325,19 @@ test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async 
   expect(count).toBe(1)
 })
 
-test('지도가 안 떠도 일정은 보인다', async ({ page }) => {
+test('지도가 안 떠도 일정은 보이고 순서를 바꿀 수 있다', async ({ page }) => {
   await blockMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
   await makeButton(page).click()
   await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
-  await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await items.nth(0).locator('summary').click()
+  for (const i of [1, 2]) {
+    await page.getByRole('button', { name: '제주국수 뒤로' }).click()
+    await expect(items.nth(i)).toContainText('제주국수')
+  }
 })
 
 test('키보드만으로 만들 수 있다', async ({ page }) => {
@@ -446,6 +452,8 @@ test('누르는 순간 버튼이 반응한다', async ({ page }) => {
 })
 
 test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 고른다', async ({ page }) => {
+  // 화면이 움직이는 동안 누르면 Playwright가 맨 위나 맨 아래로 스크롤하기도 해서, 고른 곳이 바뀐다.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => { Object.assign(window, { fakeScale: 10_000 }) }) // 1번과 2번은 26px 떨어지고, 3번은 멀다
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: course.stops.map((each, i) => (i === 2 ? { ...each, lng: 127.07 } : each)) } }))
@@ -675,4 +683,49 @@ test('예시 코스를 받지 못하면 이유를 알리고 다시 누를 수 �
   await page.getByRole('button', { name: '성수 예시 코스 보기' }).click()
   await expect(page.getByText('지금은 예시 코스를 볼 수 없습니다. 잠시 뒤 다시 눌러 주세요.')).toBeVisible()
   await expect(page.getByRole('button', { name: '성수 예시 코스 보기' })).toBeEnabled()
+})
+
+test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를 수 있다. 내 팝업에는 없다', async ({ page }) => {
+  await fakeMap(page)
+  const [first, second] = course.stops
+  await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: [first, { ...second, taste: 'popup' }] } }))
+  const sent: unknown[] = []
+  await page.route('**/api/reports', (route) => {
+    sent.push(route.request().postDataJSON())
+    return sent.length === 1 ? route.fulfill({ status: 503, json: { message: '지금은 알릴 수 없습니다. 잠시 뒤 다시 눌러 주세요.' } }) : route.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
+  const open = items.nth(0).getByRole('button', { name: `${first.title} 정보가 달라요` })
+  await open.click()
+  await items.nth(0).getByRole('button', { name: '영업시간이 달라요' }).click()
+  await expect(items.nth(0)).toContainText('지금은 알릴 수 없습니다.')
+  await items.nth(0).getByRole('button', { name: '문을 닫았어요' }).click()
+  await expect(items.nth(0)).toContainText('알려 주셔서 고맙습니다.')
+  await expect(items.nth(0).getByRole('button', { name: '문을 닫았어요' })).toHaveCount(0)
+  await expect(open).toBeFocused()
+  expect(sent).toEqual([{ placeId: first.placeId, kind: 'hours' }, { placeId: first.placeId, kind: 'closed' }])
+  await expect(items.nth(1).getByRole('button', { name: /정보가 달라요/ })).toHaveCount(0)
+
+  // 답을 기다리는 동안에는 닫히거나 두 번 보내지 않고, 그 사이 옮긴 초점을 빼앗지 않는다.
+  let answer = () => {}
+  await page.route('**/api/reports', async (route) => {
+    sent.push(route.request().postDataJSON())
+    await new Promise<void>((resolve) => { answer = resolve })
+    await route.fulfill({ status: 204 })
+  })
+  await open.click()
+  await items.nth(0).getByRole('button', { name: '위치가 달라요' }).click()
+  await expect(items.nth(0)).toContainText('보내고 있습니다.')
+  await open.click({ force: true })
+  await items.nth(0).getByRole('button', { name: '문을 닫았어요' }).click({ force: true })
+  await items.nth(1).locator('summary').focus()
+  await expect.poll(() => sent.length).toBe(3)
+  answer()
+  await expect(items.nth(0)).toContainText('알려 주셔서 고맙습니다.')
+  await expect(items.nth(1).locator('summary')).toBeFocused()
+  expect(sent).toHaveLength(3)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
 })

@@ -18,6 +18,7 @@
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
     "db:deploy": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy",
+    "reports": "tsx --env-file=.env.neon scripts/list-reports.mts",
     "places:publish": "node --env-file=.env.neon node_modules/prisma/build/index.js migrate deploy && tsx --env-file=.env.neon scripts/publish-places.mts"
   },
   "dependencies": {
