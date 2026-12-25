@@ -211,6 +211,12 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   await areas.getByRole('radio', { name: '상봉' }).check()
   await expect(page.locator('form').getByRole('status').filter({ hasText: '대중교통으로' })).toBeVisible()
 
+  for (const [region, first] of [['서북', '홍대'], ['동북', '성북']]) {
+    await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: region }).check()
+    await expect(areas.getByRole('radio')).toHaveCount(4)
+    await expect(areas.getByRole('radio', { name: first })).toBeChecked()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  }
   await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '도심' }).check()
   await expect(areas.getByRole('radio')).toHaveCount(7)
   await expect(areas.getByRole('radio', { name: '성수' })).toHaveCount(0)
@@ -219,6 +225,12 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   await makeButton(page).click()
   await expect(page.getByRole('heading', { name: '종로 하루코스' })).toBeFocused()
   expect(sent).toMatchObject({ areaId: 'jongno' })
+
+  await page.getByRole('button', { name: '조건 바꾸기' }).click()
+  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '동북' }).check()
+  await makeButton(page).click()
+  await expect(page.getByRole('heading', { name: '성북 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'seongbuk' })
 })
 
 test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만들 수 있다', async ({ page }) => {

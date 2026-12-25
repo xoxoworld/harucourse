@@ -1,7 +1,7 @@
 import { straightKm, type Point } from './travel'
 
 /** 화면에 나오는 순서 */
-export const REGIONS = ['도심', '서북', '동부'] as const
+export const REGIONS = ['도심', '서북', '동북', '동부'] as const
 
 type AreaInfo = Point & { id: string; name: string; station: string; region: (typeof REGIONS)[number]; radiusKm: number }
 
@@ -15,6 +15,13 @@ export const AREAS = [
   { id: 'cheongnyangni', name: '청량리', station: '청량리역', region: '동부', radiusKm: 1.5, lat: 37.5803, lng: 127.0464 },
   { id: 'sangbong', name: '상봉', station: '상봉역', region: '동부', radiusKm: 3, lat: 37.5966, lng: 127.0856 },
   { id: 'hongdae', name: '홍대', station: '홍대입구역', region: '서북', radiusKm: 1, lat: 37.5568, lng: 126.9237 },
+  { id: 'hapjeong', name: '합정', station: '합정역', region: '서북', radiusKm: 1, lat: 37.5494, lng: 126.9137 },
+  { id: 'sinchon', name: '신촌', station: '신촌역', region: '서북', radiusKm: 1, lat: 37.5552, lng: 126.9369 },
+  { id: 'bulgwang', name: '불광', station: '불광역', region: '서북', radiusKm: 3, lat: 37.6109, lng: 126.9296 },
+  { id: 'seongbuk', name: '성북', station: '한성대입구역', region: '동북', radiusKm: 1, lat: 37.5885, lng: 127.0061 },
+  { id: 'suyu', name: '수유', station: '수유역', region: '동북', radiusKm: 2.5, lat: 37.638, lng: 127.0257 },
+  { id: 'ssangmun', name: '쌍문', station: '쌍문역', region: '동북', radiusKm: 2.5, lat: 37.6484, lng: 127.0346 },
+  { id: 'taereung', name: '태릉', station: '태릉입구역', region: '동북', radiusKm: 3, lat: 37.6177, lng: 127.0757 },
   { id: 'jongno', name: '종로', station: '종로3가역', region: '도심', radiusKm: 1, lat: 37.5716, lng: 126.9919 },
   { id: 'anguk', name: '안국', station: '안국역', region: '도심', radiusKm: 1, lat: 37.5768, lng: 126.9862 },
   { id: 'seochon', name: '서촌', station: '경복궁역', region: '도심', radiusKm: 1, lat: 37.5758, lng: 126.9735 },
