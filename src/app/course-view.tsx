@@ -13,6 +13,7 @@ import type { PlannedCourse, PlannedStop } from '../server/plan-course'
 import { CourseMap } from './course-map'
 import { SaveCourse, type Account } from './save-course'
 import { StopItem } from './stop-item'
+import { Today } from './today'
 import { useRide } from './use-ride'
 import { useRoutes } from './use-routes'
 import { useGoogleSignIn } from './use-google-sign-in'
@@ -54,6 +55,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
   const note = routeNote(shown)
   // 고칠 때마다 첫 장소의 시작이 늦어지지 않게, 받은 코스의 시작 시각을 기준으로 삼는다.
   const [start, setStart] = useState(resumed?.start ?? first.stops[0]?.start ?? request.start)
+  const [madeAt] = useState(() => Date.now())
   const [said, setSaid] = useState(resumed?.login === 'failed' ? NOT_SIGNED_IN : '')
   const [selected, setSelected] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -221,6 +223,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
         <p>{dayText(request.date)}, {clock(request.start)}부터 {clock(request.end)}까지</p>
         <button type="button" className="back" onClick={onBack}>조건 바꾸기</button>
       </header>
+      <Today date={request.date} stops={shown.stops} now={madeAt} />
       {notice && <p className="notice">{notice}</p>}
 
       {stops.length > 0 && (

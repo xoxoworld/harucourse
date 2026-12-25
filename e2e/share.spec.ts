@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { db } from '../src/server/db'
 import { signIn } from '../test/setup/auth'
@@ -172,4 +173,58 @@ test('공유를 켜고 끄면 키보드 초점이 남고, 뒤로 간 목록에 �
   await page.goBack()
   await expect(item).toBeVisible()
   expect(await item.innerText()).not.toContain('공유 중')
+})
+
+test('코스 날이면 지금 할 일이 시각에 따라 바뀌고, 다른 날에는 없다', async ({ page }) => {
+  const [id] = await owner(page)
+  await db.savedCourse.update({ where: { id }, data: { date: '2026-01-04' } })
+  const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
+  const at = (time: string) => new Date(`${today}T${time}:00+09:00`)
+  const [first, second] = course.stops
+  await page.route('**/api/courses/routes', (route) => route.fulfill({ json: { routes: [{ minutes: 9, transfers: 0, path: [] }, null] } }))
+  await page.goto(`/courses/${id}`)
+  await expect(page.getByRole('list', { name: '일정' })).toBeVisible()
+  const now = page.getByRole('region', { name: '지금 할 일' })
+  await expect(now).toHaveCount(0)
+  const shareId = randomUUID()
+  await db.savedCourse.update({ where: { id }, data: { shareId, date: today, stops: [first, { ...second, start: 800, end: 860 }] } })
+  await page.clock.install({ time: at('11:00') })
+  await page.goto(`/courses/${id}`)
+  await page.clock.runFor(30_000)
+  await expect(now).toContainText('12:00에 시작합니다.')
+  for (const [time, text] of [['12:10', '13:11에 출발, 성수연방까지 걸어서 9분'], ['13:15', '13:20까지 도착'], ['13:30', '14:20에 코스가 끝납니다.'], ['14:20', '오늘 코스가 끝났습니다.']]) {
+    await page.clock.setSystemTime(at(time))
+    await page.clock.runFor(21_000)
+    await expect(now).toContainText(text)
+    await expect(now.getByRole('link', { name: '성수연방 길찾기' })).toHaveCount(text.includes('출발') || text.includes('도착') ? 1 : 0)
+  }
+  // 다른 화면에 다녀와도 옛 안내가 남지 않는다.
+  await page.getByRole('link', { name: '내 코스 목록' }).click()
+  await expect(page).toHaveURL('/courses')
+  await page.clock.setSystemTime(at('12:10'))
+  await page.getByRole('main').getByRole('listitem').getByRole('link').click()
+  await expect(now).toContainText('13:11에 출발', { timeout: 3000 })
+  expect(await fits(page)).toBe(true)
+  await page.goto(`/s/${shareId}`)
+  await page.clock.runFor(21_000)
+  await expect(now).toContainText('13:11에 출발')
+})
+
+test('방금 만든 오늘 코스에도 지금 할 일이 있다', async ({ page }) => {
+  await page.clock.install({ time: new Date(`${new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)}T09:00:00+09:00`) })
+  await page.goto('/')
+  const date = page.getByLabel('날짜')
+  await date.fill((await date.getAttribute('min'))!)
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.getByRole('button', { name: '코스 만들기' }).click()
+  await expect(page.getByRole('region', { name: '지금 할 일' })).toContainText('12:00에 시작합니다.')
+})
+
+test('홈 화면에 추가할 이름과 아이콘이 있다', async ({ page, request }) => {
+  await page.goto('/')
+  const manifest = await (await request.get((await page.locator('link[rel=manifest]').getAttribute('href'))!)).json()
+  expect(manifest).toMatchObject({ name: '하루코스', display: 'standalone', start_url: '/' })
+  for (const { src } of manifest.icons) expect((await request.get(src)).headers()['content-type']).toBe('image/png')
+  expect((await request.get((await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!)).ok()).toBe(true)
 })

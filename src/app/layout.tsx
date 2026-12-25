@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {children}
         <footer className="footer">
           <p>장소 정보: 한국관광공사 TourAPI</p>
-          <p>이동 시간은 직선거리로 어림한 값입니다. 가기 전에 영업시간을 한 번 더 확인하세요.</p>
+          <p>이동 시간은 실제와 다를 수 있습니다. 가기 전에 영업시간을 한 번 더 확인하세요.</p>
           <p><Link href="/privacy">개인정보 안내</Link></p>
         </footer>
       </body>

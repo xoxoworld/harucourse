@@ -58,5 +58,8 @@ const spot = ({ title, lat, lng }: NamedPoint) =>
 
 export const kakaoPlaceUrl = (place: NamedPoint) => `https://map.kakao.com/link/map/${spot(place)}`
 
+/** 출발지는 카카오맵이 정한다. */
+export const kakaoToUrl = (place: NamedPoint) => `https://map.kakao.com/link/to/${spot(place)}`
+
 export const kakaoRouteUrl = (from: NamedPoint, to: NamedPoint, mode: Travel['mode']) =>
   `https://map.kakao.com/link/by/${mode === 'walk' ? 'walk' : 'traffic'}/${spot(from)}/${spot(to)}`
