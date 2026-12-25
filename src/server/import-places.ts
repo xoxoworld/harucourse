@@ -37,7 +37,8 @@ async function listAll(api: TourApi): Promise<ListedPlace[]> {
   })
   // 순서를 고정해야 중복 가운데 늘 같은 곳이 남는다.
   const sorted = [...found.values()].sort((a, b) => Number(a.contentId) - Number(b.contentId))
-  return dedupe(sorted.filter((place) => isCoursePlace(place.typeId, place.title)))
+  // 서울 가장자리의 반경에는 광명, 고양, 하남의 가게도 들어온다.
+  return dedupe(sorted.filter((place) => place.address.startsWith('서울') && isCoursePlace(place.typeId, place.title)))
 }
 
 function worthDetail(listed: ListedPlace[]) {

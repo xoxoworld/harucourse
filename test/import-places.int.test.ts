@@ -40,9 +40,9 @@ test('두 번 가져와도 줄이 늘지 않고, 바뀐 곳만 상세를 다시 
   ])
 })
 
-test('걸러진 곳과 중복은 저장하지 않는다', async () => {
+test('걸러진 곳과 중복, 서울 밖은 저장하지 않는다', async () => {
   const shop = { typeId: 38 }
-  const { api } = fakeApi([listed(1, { ...shop, title: '홍익약국' }), listed(9, { ...shop, title: '쌈지길' }), listed(10, { ...shop, title: '쌈지길[면세점]' })])
+  const { api } = fakeApi([listed(2, { address: '경기도 광명시 철산로 1' }), listed(1, { ...shop, title: '홍익약국' }), listed(9, { ...shop, title: '쌈지길' }), listed(10, { ...shop, title: '쌈지길[면세점]' })])
   await importPlaces(api, all)
   expect(await db.place.findMany()).toMatchObject([{ contentId: '9' }])
 })
