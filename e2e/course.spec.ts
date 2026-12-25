@@ -446,6 +446,8 @@ test('누르는 순간 버튼이 반응한다', async ({ page }) => {
 })
 
 test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 고른다', async ({ page }) => {
+  // 화면이 움직이는 동안 누르면 Playwright가 맨 위나 맨 아래로 스크롤하기도 해서, 고른 곳이 바뀐다.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => { Object.assign(window, { fakeScale: 10_000 }) }) // 1번과 2번은 26px 떨어지고, 3번은 멀다
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: course.stops.map((each, i) => (i === 2 ? { ...each, lng: 127.07 } : each)) } }))
