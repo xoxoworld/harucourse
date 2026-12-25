@@ -445,6 +445,8 @@ test('가로로 눕힌 휴대폰에서는 지도가 일정을 가리지 않는�
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
   await makeButton(page).click()
+  // 제목으로 초점이 갈 때 맨 위로 돌아가므로 기다렸다 내린다.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await page.getByRole('heading', { name: '성수연방' }).evaluate((el) => el.scrollIntoView())
   const map = (await page.getByRole('region', { name: '지도' }).boundingBox())!
   expect(map.y + map.height).toBeLessThanOrEqual(0)

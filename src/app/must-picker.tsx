@@ -19,7 +19,7 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
   const chosenId = useId()
 
   async function load() {
-    if (loading.current || places) return
+    if (loading.current) return
     loading.current = true
     setFailed(false)
     try {
@@ -28,7 +28,7 @@ export function MustPicker({ areaId, ids, onChange }: { areaId: CourseRequest['a
       setPlaces(await response.json())
     } catch {
       setFailed(true)
-    } finally {
+      // 받았으면 풀지 않는다. 다시 그려지기 전에 글자를 치면 또 받는다.
       loading.current = false
     }
   }
