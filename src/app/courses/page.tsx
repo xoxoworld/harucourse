@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { dateRange } from '../../lib/course-request'
 import { clock, courseTitle, dayText } from '../../lib/course-text'
 import { getUser } from '../../server/auth'
 import { listCourses } from '../../server/saved-courses'
@@ -14,13 +15,16 @@ async function Courses() {
   if (!user) return <SignInPrompt>저장한 코스를 보려면 로그인하세요.</SignInPrompt>
   const courses = await listCourses(user.id)
   if (!courses.length) return <p>저장한 코스가 없습니다.</p>
+  const today = dateRange(new Date()).first
+  // 나머지는 최근에 고친 순서 그대로 둔다.
+  const ordered = [...courses.filter(({ date }) => date === today), ...courses.filter(({ date }) => date !== today)]
   return (
     <ul className="saved-list">
-      {courses.map(({ id, areaId, date, start, end, stops, shareId }) => (
+      {ordered.map(({ id, areaId, date, start, end, stops, shareId }) => (
         <li key={id}>
           <Link href={`/courses/${id}`}>
             <h2>{courseTitle(areaId)}</h2>
-            <span>{dayText(date)}, {clock(start)}부터 {clock(end)}까지{shareId && ', 공유 중'}</span>
+            <span>{date === today && <><strong>오늘</strong> </>}{dayText(date)}, {clock(start)}부터 {clock(end)}까지{shareId && ', 공유 중'}</span>
             <span>{stops.map(({ title }) => title).join(', ')}</span>
           </Link>
         </li>

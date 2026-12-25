@@ -39,6 +39,20 @@ test('내 코스: 로그인 전, 비어 있을 때, 목록', async ({ page }) =>
   await expect(page).toHaveURL(`/courses/${id}`)
 })
 
+test('내 코스 목록에서 오늘 코스가 맨 위에 오고, 거기에만 오늘이라고 표시한다', async ({ page }) => {
+  const [id] = await owner(page, 2)
+  await db.savedCourse.update({ where: { id }, data: { date: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) } })
+  await db.savedCourse.updateMany({ where: { id: { not: id }, areaId: 'hongdae' }, data: { date: '2026-01-04' } })
+  await page.goto('/courses')
+  const items = page.getByRole('main').getByRole('listitem')
+  // 홍대를 더 늦게 고쳤어도 오늘 코스가 먼저다.
+  await expect(items.nth(0)).toContainText('성수 하루코스')
+  await expect(items.nth(0).getByText('오늘', { exact: true })).toBeVisible()
+  await expect(items.nth(1)).toContainText('홍대 하루코스')
+  await expect(page.getByText('오늘', { exact: true })).toHaveCount(1)
+  expect(await fits(page)).toBe(true)
+})
+
 test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없다', async ({ page, browser }) => {
   const [id] = await owner(page)
   await page.goto(`/courses/${id}`)
@@ -51,6 +65,16 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   const url = await address.inputValue()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url)
   expect(await fits(page)).toBe(true)
+
+  // 카카오톡이 링크를 읽을 때처럼 부른다. 화면을 그리지 않고 head만 본다.
+  const preview = async () => (await (await page.request.get(url, { headers: { 'user-agent': 'facebookexternalhit/1.1; kakaotalk-scrap/1.0' } })).text()).split('</head>')[0]
+  const head = await preview()
+  expect(head).toContain('property="og:title" content="성수 하루코스"')
+  expect(head).toContain('property="og:description" content="2027년 1월 4일 월요일, 12:00부터 19:00까지 3곳을 갑니다"')
+  expect(head).not.toContain('제주국수')
+  const image = head.match(/property="og:image" content="([^"]+)"/)![1]
+  expect(new URL(image).pathname).toBe('/og/seongsu.png')
+  expect((await page.request.get(new URL(image).pathname)).headers()['content-type']).toBe('image/png')
 
   const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   await fakeMap(guest)
@@ -68,6 +92,7 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
 
   await page.getByRole('button', { name: '공유 끄기' }).click()
   await expect(page.getByRole('button', { name: '공유 링크 만들기' })).toBeVisible()
+  expect(await preview()).not.toMatch(/성수|1월 4일|seongsu/)
   for (const gone of [url, url.replace(/[^/]+$/, 'x')]) {
     await guest.goto(gone)
     await expect(main).toContainText('공유가 끝났거나 없는 코스입니다.')
@@ -227,4 +252,20 @@ test('홈 화면에 추가할 이름과 아이콘이 있다', async ({ page, req
   expect(manifest).toMatchObject({ name: '하루코스', display: 'standalone', start_url: '/' })
   for (const { src } of manifest.icons) expect((await request.get(src)).headers()['content-type']).toBe('image/png')
   expect((await request.get((await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!)).ok()).toBe(true)
+})
+
+test('공유를 켜고 꺼도 지도를 다시 그리지 않고 고른 장소가 남는다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.goto(`/courses/${id}`)
+  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })
+  await pin.click()
+  await pin.evaluate((el) => { el.dataset.kept = 'yes' })
+  for (const name of ['공유 링크 만들기', '공유 끄기']) {
+    const refreshed = page.waitForResponse((response) => response.url().includes(`/courses/${id}?_rsc`))
+    await page.getByRole('button', { name }).click()
+    await (await refreshed).finished()
+    await page.waitForTimeout(300)
+    await expect(pin).toHaveAttribute('data-kept', 'yes')
+    await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  }
 })

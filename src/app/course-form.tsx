@@ -20,7 +20,7 @@ const laterStart = (start: number, earliest: number) => (earliest > LAST_START ?
 /** 이보다 넓은 동네에서는 걷기 어려운 곳이 섞인다. */
 const WALKABLE_KM = 1.5
 
-type Props = { initial?: CourseRequest; headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: boolean; stopped: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void; onStop: () => void }
+type Props = { initial?: CourseRequest; headingRef: RefObject<HTMLHeadingElement | null>; first: string; last: string; pending: 'make' | 'sample' | null; stopped: boolean; error: string; account: Promise<Account>; onMake: (request: CourseRequest) => void; onSample: (request: CourseRequest) => void; onStop: () => void }
 
 /** 등록한 팝업은 그 사람의 코스에만 들어가므로 로그인한 사람에게만 보인다. */
 function PopupTaste({ account, checked }: { account: Promise<Account>; checked?: boolean }) {
@@ -33,7 +33,7 @@ function PopupTaste({ account, checked }: { account: Promise<Account>; checked?:
   )
 }
 
-export function CourseForm({ initial, headingRef, first, last, pending, stopped, error, account, onMake, onStop }: Props) {
+export function CourseForm({ initial, headingRef, first, last, pending, stopped, error, account, onMake, onSample, onStop }: Props) {
   const [area, setArea] = useState<Area>(AREAS.find(({ id }) => id === initial?.areaId) ?? AREAS[0])
   // 오늘을 고르면 이미 지난 시각은 뺀다.
   const [earliest, setEarliest] = useState(() => (initial ? earliestStart(initial.date, new Date()) : FIRST_START))
@@ -92,6 +92,12 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
       <p className="lead">어느 역에서 하루를 보낼까요? AI가 문 연 곳만 골라 갈 수 있는 순서로 이어 드립니다.</p>
 
       <AreaPicker area={area} onChange={changeArea} />
+      <button
+        type="button" className="back" disabled={!ready} aria-disabled={!!pending}
+        onClick={() => onSample({ areaId: area.id, date: tomorrow, start: 12 * 60, end: 19 * 60, tastes: ['food', 'cafe', 'culture'], note: '' })}
+      >
+        {area.name} 예시 코스 보기
+      </button>
       <p className="hint" role="status">
         {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
       </p>
@@ -140,12 +146,13 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
 
       <div className="submit">
         <p role="alert" className="error">{refused || error}</p>
-        <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={pending}>코스 만들기</button>
+        <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={!!pending}>코스 만들기</button>
         <p role="status" className="hint">
-          {pending && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
+          {pending === 'make' && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
+          {pending === 'sample' && '예시 코스를 불러오고 있습니다.'}
           {stopped && STOPPED}
         </p>
-        {pending && <Waiting returnTo={makeButton} onStop={onStop} />}
+        {pending === 'make' && <Waiting returnTo={makeButton} onStop={onStop} />}
       </div>
     </form>
   )

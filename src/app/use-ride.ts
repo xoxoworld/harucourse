@@ -62,9 +62,11 @@ export function useRide(list: RefObject<HTMLOListElement | null>, selected: numb
     const ol = list.current!
     const { y, speed } = lineOf(ol)
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    held.current = window.scrollY
     onPick(index)
     // 화면이 1px 내려가면 장소는 1px 올라오고 기준선은 speed만큼 내려온다. 조금 더 밀어 확실히 지나게 한다.
-    window.scrollBy({ top: Math.ceil((centerOf(ol.querySelectorAll('.node')[index]) - y) / (1 + speed)) + 2, behavior: still ? 'auto' : 'smooth' })
+    const top = Math.ceil((centerOf(ol.querySelectorAll('.node')[index]) - y) / (1 + speed)) + 2
+    // 움직이지 않으면 scrollend도 오지 않으므로 붙잡지 않는다.
+    held.current = top ? window.scrollY : null
+    window.scrollBy({ top, behavior: still ? 'auto' : 'smooth' })
   }
 }

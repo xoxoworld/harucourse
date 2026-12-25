@@ -19,10 +19,10 @@ test('한 번만 꺼낼 수 있다', () => {
   expect(takeDraft(store, now + 60_000)).toBeNull()
 })
 
-test('한 시간이 지나면 버린다', () => {
+test('열두 시간이 지나면 버린다', () => {
   const store = storage()
   keepDraft(store, draft, now)
-  expect(takeDraft(store, now + 3_600_001)).toBeNull()
+  expect(takeDraft(store, now + 12 * 3_600_000 + 1)).toBeNull()
 })
 
 test.each(['{', 'null', '{"version":1}', '{"version":2,"keptAt":1799035200000}'])('모양이 다르면 버린다: %s', (text) => {

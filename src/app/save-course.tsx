@@ -20,6 +20,7 @@ export function SaveCourse({ account, signedOut, savedId, changed, pending, link
           {mustSignIn ? '로그인하고 저장' : savedId ? '바뀐 코스 저장' : '이 코스 저장'}
         </button>
       )}
+      {mustSignIn && <p>만 14세 이상만 로그인할 수 있습니다.</p>}
     </div>
   )
 }

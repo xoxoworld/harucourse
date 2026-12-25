@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { POST } from '../src/app/api/courses/route'
+import { POST as postSample } from '../src/app/api/courses/sample/route'
 import type { CourseRequest } from '../src/lib/course-request'
 import { SAMPLE_PLACE_IDS } from '../src/lib/sample-places'
 import { db } from '../src/server/db'
@@ -181,6 +182,20 @@ test('API: 키가 없으면 예시 코스를 준다', async () => {
   const response = await post(JSON.stringify({ ...request, date: tomorrow }))
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ source: 'sample' })
+})
+
+test('API: 예시 코스는 AI를 부르지도, 횟수를 쓰지도 않는다', async () => {
+  vi.stubEnv('GEMINI_API_KEY', 'key')
+  vi.stubEnv('USAGE_SALT', 'salt')
+  const fetched = vi.spyOn(globalThis, 'fetch')
+  const tomorrow = new Date(Date.now() + 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10)
+  const sample = (body: object) => postSample(new Request('http://localhost/api/courses/sample', { method: 'POST', body: JSON.stringify(body) }))
+  const response = await sample({ ...request, date: tomorrow })
+  expect(await response.json()).toMatchObject({ source: 'sample', notice: 'AI 없이 미리 골라 둔 곳으로 짠 예시 코스를 보여 드립니다.' })
+  expect((await sample({ ...request, date: '2020-01-01' })).status).toBe(400)
+  expect(fetched).not.toHaveBeenCalled()
+  fetched.mockRestore()
+  expect(await db.usage.count()).toBe(0)
 })
 
 test('API: DB가 멈추면 503과 안내를 준다', async () => {

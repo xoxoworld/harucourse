@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { areaAt, AREAS, REGIONS } from './areas'
 import { straightKm } from './travel'
@@ -25,4 +26,8 @@ test('동네마다 다른 반경을 쓴다', () => {
 test('동네 이름과 id가 겹치지 않고, 모든 동네가 열린 권역에 있다', () => {
   for (const key of ['id', 'name', 'station'] as const) expect(new Set(AREAS.map((each) => each[key])).size).toBe(AREAS.length)
   expect(new Set(AREAS.map(({ region }) => region))).toEqual(new Set(REGIONS))
+})
+
+test('동네마다 공유 미리보기 그림이 있다. 없으면 scripts/draw-previews.mts를 돌린다', () => {
+  expect(AREAS.filter(({ id }) => !existsSync(`public/og/${id}.png`)).map(({ id }) => id)).toEqual([])
 })
