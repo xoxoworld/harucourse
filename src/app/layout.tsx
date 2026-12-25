@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Do_Hyeon, IBM_Plex_Sans_KR } from 'next/font/google'
 import { headers } from 'next/headers'
 import Link from 'next/link'
@@ -19,6 +19,23 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: '하루코스', locale: 'ko_KR' },
 }
 
+/** 휴대폰의 위쪽 막대색. globals.css의 --board와 같다. */
+export const viewport: Viewport = {
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#10172a' }],
+}
+
+/**
+ * 아이폰의 글자 크기 설정은 애플 글꼴의 크기로만 알 수 있다. 기본이 17px이라 그보다 키운 만큼만 옮긴다.
+ * 줄이지 않는 것은 16px보다 작은 칸을 누르면 사파리가 화면을 확대하기 때문이고, 두 배에서 멈추는 것은 그 위로는 낱말이 끊기기 때문이다.
+ */
+const FOLLOW_TEXT_SIZE = `if (/iPhone/.test(navigator.userAgent)) {
+  const root = document.documentElement, probe = root.appendChild(document.createElement('i'))
+  probe.style.cssText = 'position: absolute; width: 1em; font-size: 17px; font: -apple-system-body'
+  const follow = () => { root.style.fontSize = Math.min(2, Math.max(1, parseFloat(getComputedStyle(probe).fontSize) / 17)) * 100 + '%' }
+  follow()
+  new ResizeObserver(follow).observe(probe)
+}`
+
 async function Account() {
   const requestHeaders = await headers()
   if (!getAuth()) return null
@@ -32,7 +49,8 @@ async function Account() {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ko" className={`${sign.variable} ${text.variable}`}>
+    <html lang="ko" className={`${sign.variable} ${text.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: FOLLOW_TEXT_SIZE }} /></head>
       <body>
         <header className="bar">
           <HomeLink className="logo">하루코스</HomeLink>
