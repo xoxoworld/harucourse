@@ -192,6 +192,64 @@ test('다시 짜기를 시작하면 펼친 후보를 닫는다', async ({ page }
   await expect(page.getByRole('group', { name: '성수연방 대신 갈 곳' })).toHaveCount(0)
 })
 
+test('고친 것을 마지막부터 차례로 되돌리고, 돌아온 자리로 데려간다', async ({ page }) => {
+  const items = await open(page)
+  await page.route('**/api/courses/alternatives', (route) => route.fulfill({ json: { places: [found] } }))
+  const back = page.getByRole('button', { name: /되돌리기$/ })
+  await expect(back).toHaveCount(0)
+  await page.getByRole('button', { name: '제주국수 뒤로' }).click()
+  await page.getByRole('button', { name: '제주국수 바꾸기' }).click()
+  await page.getByRole('group', { name: '제주국수 대신 갈 곳' }).getByRole('button').click()
+  await expect(items.nth(1)).toContainText('새 카페')
+  await page.getByRole('button', { name: '새 카페 고정' }).click()
+  await expect(back).toHaveText('바꾸기 되돌리기')
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  await back.click()
+  await expect(said(page)).toHaveText('바꾸기를 되돌렸습니다.')
+  await expect(items.nth(1)).toContainText('제주국수')
+  await expect(items.nth(1).locator('summary')).toBeFocused()
+  // 고정한 곳이 사라졌으므로 고정도 풀린다.
+  await expect(page.getByRole('button', { name: '모두 다시 짜기' })).toBeVisible()
+
+  await expect(back).toHaveText('옮기기 되돌리기')
+  await back.focus()
+  await page.keyboard.press('Enter')
+  await expect(items.nth(0)).toContainText('제주국수')
+  await expect(items.nth(0)).toContainText('12:00')
+  await expect(items.nth(0).locator('summary')).toBeFocused()
+  await expect(back).toHaveCount(0)
+})
+
+test('다시 짠 코스가 마음에 안 들면 전 코스로 돌아가고, 짜는 동안에는 되돌리기가 없다', async ({ page }) => {
+  const items = await open(page, { ...course, dropped: [{ title: '뚝섬미술관', reason: 'closed' }] })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  const later = { ...remade, stops: [{ ...remade.stops[0], start: 780, end: 840 }, stop('2', '성수연방', 840)] }
+  await page.route('**/api/courses/remake', async (route) => { await held; await route.fulfill({ json: later }) })
+  await page.getByRole('button', { name: '성수연방 앞으로' }).click()
+  await page.getByRole('button', { name: '모두 다시 짜기' }).click()
+  const back = page.getByRole('button', { name: /되돌리기$/ })
+  await expect(said(page)).toContainText('다시 짜고 있습니다')
+  await expect(back).toHaveCount(0)
+  release()
+  await expect(items).toHaveCount(2)
+  await expect(page.getByText('뚝섬미술관')).toHaveCount(0)
+
+  await expect(back).toHaveText('다시 짜기 되돌리기')
+  await back.click()
+  await expect(said(page)).toHaveText('다시 짜기를 되돌렸습니다.')
+  await expect(page.getByRole('heading', { name: '성수 하루코스' })).toBeFocused()
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toContainText('성수연방')
+  await expect(page.getByText('뚝섬미술관')).toBeVisible()
+  // 시작 시각도 돌아와, 고쳐도 13:00이 아니라 12:00부터 잇는다.
+  await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click()
+  await expect(items.nth(0)).toContainText('제주국수')
+  await expect(items.nth(0)).toContainText('12:00')
+})
+
 test('Tab으로 옮겨 다녀도 초점이 지도와 알림에 가리지 않는다', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: '성수연방 뒤로' }).click()

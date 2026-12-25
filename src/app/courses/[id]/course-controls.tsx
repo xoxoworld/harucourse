@@ -94,7 +94,7 @@ export function CourseControls({ id, title, shareId: first }: { id: string; titl
       ) : (
         <button type="button" autoFocus={asking === false} onClick={() => setAsking(true)}>삭제</button>
       )}
-      <p className="said" role="status">{said}</p>
+      <div className="said"><p role="status">{said}</p></div>
     </section>
   )
 }

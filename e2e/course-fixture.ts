@@ -27,7 +27,7 @@ export async function open(page: Page, made: CourseResult = course) {
   await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
   return items
 }
-export const said = (page: Page) => page.locator('.said')
+export const said = (page: Page) => page.locator('.said [role=status]')
 
 export const openMore = (page: Page) => page.getByText('더 자세히').click()
 export const otherDay = (page: Page) => page.getByRole('radio', { name: '다른 날' }).check()

@@ -19,7 +19,7 @@ export default function NewPopupPage() {
     <main className="page">
       <h1 className="sign">팝업 등록</h1>
       <Suspense fallback={<p>불러오는 중입니다.</p>}><New /></Suspense>
-      <p><Link href="/popups">내 팝업 목록</Link></p>
+      <p><Link href="/popups" className="alone">내 팝업 목록</Link></p>
     </main>
   )
 }

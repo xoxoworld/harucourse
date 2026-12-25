@@ -37,7 +37,7 @@ export default function Terms() {
       <h2>문의</h2>
       <p><a href={CONTACT_URL} target="_blank" rel="noopener">GitHub 이슈</a>에 남겨 주세요. 글을 쓰려면 GitHub 계정이 필요하고, 누구나 볼 수 있는 곳이니 이메일이나 전화번호 같은 개인정보는 적지 마세요. 개인정보에 관한 요청은 <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>로 받습니다.</p>
       <p>2026년 12월 25일에 처음 썼습니다.</p>
-      <p><Link href="/">코스 만들기</Link></p>
+      <p><Link href="/" className="alone">코스 만들기</Link></p>
     </main>
   )
 }

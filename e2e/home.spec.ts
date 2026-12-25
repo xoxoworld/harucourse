@@ -139,3 +139,20 @@ test('PC에서 예시를 받지 못해도 코스를 만들 수 있고, 휴대폰
   await page.getByRole('button', { name: '코스 만들기' }).click()
   await expect(page.getByRole('list', { name: '일정' })).toBeVisible()
 })
+
+test('대비를 높이면 버튼에 테두리가 생기고, 고대비 테마에서도 고른 것과 노선이 보인다', async ({ page }) => {
+  await page.goto('/')
+  const sample = page.locator('.sample')
+  await expect(sample).toHaveCSS('outline-style', 'none')
+  await page.emulateMedia({ contrast: 'more' })
+  await expect(sample).toHaveCSS('outline-style', 'solid')
+  await page.emulateMedia({ contrast: null, forcedColors: 'active' })
+  await expect(sample).toHaveCSS('outline-style', 'solid')
+  const color = (css: string, pseudo?: string) => page.locator(css).first().evaluate((el, pseudo) => getComputedStyle(el, pseudo).backgroundColor, pseudo)
+  for (const group of ['.near-days label', '.regions label', '.tastes label']) expect(await color(`${group}:has(:checked)`), group).not.toBe(await color(`${group}:not(:has(:checked))`))
+  expect(await color('.station input:checked')).not.toBe(await color('.station input:not(:checked)'))
+  expect(await color('.station', '::before')).not.toBe(await color('body'))
+  // 테두리가 초점 표시를 덮지 않는다.
+  await page.keyboard.press('Tab')
+  await expect(page.locator('button:focus-visible, a:focus-visible, label:has(:focus-visible)').first()).toHaveCSS('outline-width', '3px')
+})

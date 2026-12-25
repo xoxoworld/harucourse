@@ -38,6 +38,11 @@ test('한 번만 저장하고, 고친 뒤에는 같은 코스를 바꾼다', asy
   expect(sent[1]).toMatchObject({ id, start: 720 })
   expect(sent[1].places.map(({ placeId }) => placeId)).toEqual(['2', '1', '3'])
   expect(Object.keys(sent[1].places[0]).toSorted()).toEqual(['placeId', 'stayMinutes'])
+  // 고쳤다가 저장한 모습으로 되돌리면 다시 저장할 것이 없다.
+  await page.getByRole('button', { name: '성수연방 뒤로' }).click()
+  await expect(save(page)).toHaveText('바뀐 코스 저장')
+  await page.getByRole('button', { name: '옮기기 되돌리기' }).click()
+  await expect(save(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 

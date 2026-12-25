@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: '내 코스 | 하루코스' }
 async function Course({ params }: Pick<PageProps<'/courses/[id]'>, 'params'>) {
   const user = await getUser(await headers())
   const course = user && await getCourse(user.id, (await params).id)
-  const list = <p><Link href="/courses">내 코스 목록</Link></p>
+  const list = <p><Link href="/courses" className="alone">내 코스 목록</Link></p>
   if (!course) return (
     <main className="page">
       <h1 className="sign">내 코스</h1>

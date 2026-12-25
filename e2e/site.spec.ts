@@ -44,3 +44,11 @@ test('보안 헤더를 켠 채로 지도와 코스가 나오고, 정하지 않�
   await page.evaluate(() => { document.head.append(Object.assign(document.createElement('script'), { src: 'https://example.com/a.js' })) })
   await expect.poll(() => blocked).toEqual(['https://example.com/a.js'])
 })
+
+test('글 속이 아니라 홀로 놓인 링크는 44px까지 눌린다', async ({ page }) => {
+  for (const [path, name] of [['/terms', '코스 만들기'], ['/privacy', '코스 만들기'], ['/courses/none', '내 코스 목록'], ['/popups/new', '내 팝업 목록']]) {
+    await page.goto(path)
+    expect((await page.getByRole('main').getByRole('link', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+  expect((await page.getByRole('contentinfo').getByRole('link', { name: '문의' }).boundingBox())!.width).toBeGreaterThanOrEqual(44)
+})
