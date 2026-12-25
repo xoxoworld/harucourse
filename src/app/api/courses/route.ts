@@ -1,4 +1,4 @@
-import { parseCourseRequest } from '../../../lib/course-request'
+import { parseCourseRequest } from '../../../lib/parse-course-request'
 import { getUser } from '../../../server/auth'
 import { aiOptions, makeCourse, makeCourseWith } from '../../../server/make-course'
 

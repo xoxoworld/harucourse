@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parsePopup } from './popup-request'
+import { parsePopup } from './parse-popup'
 
 const now = new Date('2027-01-03T15:30:00Z') // 서울 1월 4일 0시 30분
 const good = { title: '팝업', lat: 37.5446, lng: 127.0557, firstDay: '2026-12-20', lastDay: '2027-01-04', opens: 660, closes: 1200, url: 'https://a.kr/b' }

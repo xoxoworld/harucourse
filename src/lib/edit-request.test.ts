@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseCourseRequest } from './course-request'
+import { parseCourseRequest } from './parse-course-request'
 import { parseAlternatives, parseRemake, parseSave } from './edit-request'
 
 const now = new Date('2027-01-04T04:00:00Z') // 서울 13:00

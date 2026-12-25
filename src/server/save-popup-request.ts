@@ -1,4 +1,4 @@
-import { parsePopup } from '../lib/popup-request'
+import { parsePopup } from '../lib/parse-popup'
 import { savePopup } from './popups'
 import { withUser } from './with-user'
 

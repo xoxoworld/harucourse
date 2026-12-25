@@ -1,5 +1,6 @@
 import type { Area } from '../../../../../../lib/areas'
-import { parseCourseRequest, sampleRequest } from '../../../../../../lib/course-request'
+import { sampleRequest } from '../../../../../../lib/course-request'
+import { parseCourseRequest } from '../../../../../../lib/parse-course-request'
 import { sampleCourse } from '../../../../../../server/make-course'
 
 /** 처음 온 사람이 결과를 미리 본다. AI를 부르지 않으므로 하루 횟수도 세지 않는다. 누구에게나 같은 코스라 CDN에 한 시간 둔다. */

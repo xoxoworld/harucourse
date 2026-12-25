@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { earliestStart, parseCourseRequest } from './course-request'
+import { earliestStart } from './course-request'
+import { parseCourseRequest } from './parse-course-request'
 
 const now = new Date('2027-01-03T15:30:00Z') // 서울 1월 4일 00:30
 const valid = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 1140, tastes: ['food', 'cafe'], note: '' }

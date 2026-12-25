@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MAX_STAY, MIN_STAY } from './course'
-import { parseCourseRequest, type CourseRequest } from './course-request'
+import type { CourseRequest } from './course-request'
+import { parseCourseRequest } from './parse-course-request'
 
 /** 브라우저가 보낸 이름이나 위치는 받지 않는다. 나머지는 DB에서 읽는다. */
 export type KeptPlace = { placeId: string; stayMinutes: number }

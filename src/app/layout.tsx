@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Do_Hyeon, IBM_Plex_Sans_KR } from 'next/font/google'
+import localFont from 'next/font/local'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -9,9 +10,12 @@ import { AccountMenu } from './account-menu'
 import { HashLink, HomeLink, MainMenu } from './main-menu'
 import './globals.css'
 
-// 한글 글꼴은 조각이 많아 미리 불러오지 않는다.
-const sign = Do_Hyeon({ weight: '400', preload: false, variable: '--font-sign' })
-const text = IBM_Plex_Sans_KR({ weight: ['400', '600'], preload: false, variable: '--font-text' })
+// 화면에 늘 나오는 글자는 작은 글꼴로 먼저 받는다(scripts/subset-fonts.mts). 없는 글자만 아래의 조각에서 받는다.
+const signFirst = localFont({ src: './fonts/sign.woff2', weight: '400', preload: false, adjustFontFallback: false, variable: '--sign-first' })
+const textFirst = localFont({ src: [{ path: './fonts/text-400.woff2', weight: '400' }, { path: './fonts/text-600.woff2', weight: '600' }], preload: false, adjustFontFallback: false, variable: '--text-first' })
+// 어느 것도 미리 불러오지 않는다. 스타일보다 먼저 받으면 글이 늦게 보인다.
+const sign = Do_Hyeon({ weight: '400', preload: false, variable: '--sign-rest' })
+const text = IBM_Plex_Sans_KR({ weight: ['400', '600'], preload: false, variable: '--text-rest' })
 
 export const metadata: Metadata = {
   title: '하루코스',
@@ -49,7 +53,7 @@ async function Account() {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ko" className={`${sign.variable} ${text.variable}`} suppressHydrationWarning>
+    <html lang="ko" className={[signFirst, textFirst, sign, text].map(({ variable }) => variable).join(' ')} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: FOLLOW_TEXT_SIZE }} /></head>
       <body>
         <HashLink href="#content" className="skip">본문 바로가기</HashLink>
