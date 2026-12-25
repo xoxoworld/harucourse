@@ -19,6 +19,34 @@ test('로그인하지 않으면 구글 로그인 버튼이 있고, 누르면 구
   await expect(page).toHaveURL(/accounts\.google\.com/)
 })
 
+test('로그인 창이 열려 있으면 초점도 스크롤도 뒤 화면으로 가지 않고, 바깥을 누르면 닫힌다', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await openLogin(page)
+  const dialog = page.getByRole('dialog', { name: '로그인' })
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !!document.activeElement!.closest('dialog, body')?.matches('dialog') || document.activeElement === document.body), `Tab ${i + 1}번`).toBe(true)
+  }
+  await page.mouse.move(195, 40)
+  await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.mouse.click(195, 40)
+  await expect(dialog).toBeHidden()
+})
+
+test('화면이 준비되기 전에도 로그인 창이 열리고 닫힌다', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/_next/static/**/*.js*', async (route) => { await held; await route.continue().catch(() => {}) })
+  await page.goto('/', { waitUntil: 'commit' })
+  await openLogin(page)
+  await page.getByRole('dialog', { name: '로그인' }).getByRole('button', { name: '닫기' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  release()
+})
+
 test('로그인하면 이름과 내 코스가 보이고, 로그아웃할 수 있다', async ({ page, context }) => {
   const { cookies } = await signIn('이름이아주아주아주긴사용자입니다정말로')
   await context.addCookies(cookies)

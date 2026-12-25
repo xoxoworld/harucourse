@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { AREAS, type Area } from './areas'
 
+// zod는 더 빠른 검사기를 만들 수 있는지 eval로 시험한다. 보안 정책이 막아 브라우저에 문제로 남으므로 시험하지 않게 한다.
+z.config({ jitless: true })
+
 export const TASTES = ['shopping', 'food', 'cafe', 'culture', 'popup'] as const
 export type Taste = (typeof TASTES)[number]
 export const TASTE_NAMES: Record<Taste, string> = { shopping: '쇼핑', food: '맛집', cafe: '카페', culture: '전시·명소', popup: '팝업' }

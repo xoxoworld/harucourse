@@ -87,7 +87,7 @@ export function CourseControls({ id, title, shareId: first }: { id: string; titl
       )}
       {asking ? (
         <div className="danger">
-          <p id={warning}>{shareId && '공유한 주소로도 볼 수 없게 됩니다. '}삭제하면 되돌릴 수 없습니다.</p>
+          <p id={warning}>{`${shareId ? '공유한 주소로도 볼 수 없게 됩니다. ' : ''}삭제하면 되돌릴 수 없습니다.`}</p>
           <button type="button" className="destroy" aria-describedby={warning} onClick={remove}>코스 삭제</button>
           <button type="button" autoFocus onClick={() => setAsking(false)}>그만두기</button>
         </div>

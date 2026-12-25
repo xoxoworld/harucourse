@@ -23,6 +23,31 @@ test('바닥글에서 약관과 개인정보 안내를 열고, 문의는 GitHub 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true)
 })
 
+test('Tab을 처음 누르면 본문 바로가기가 나오고, 누르면 메뉴를 건너뛴다', async ({ page }) => {
+  for (const path of ['/', '/courses', '/terms']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    const skip = page.getByRole('link', { name: '본문 바로가기' })
+    await expect(skip).not.toBeInViewport()
+    await page.keyboard.press('Tab')
+    await expect(skip).toBeFocused()
+    await expect(skip).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('main :focus')).toHaveCount(1)
+  }
+})
+
+test('새 창으로 열리는 링크는 그렇다고 알린다', async ({ page }) => {
+  await open(page)
+  const links = page.locator('a[target=_blank]')
+  expect(await links.count()).toBeGreaterThan(5)
+  for (const link of await links.all()) await expect(link).toHaveAccessibleName(/새 창$/)
+  // 카카오맵은 로고 링크를 스스로 그린다. 거기에는 화살표를 덧그리지 않는다.
+  const logo = await page.locator('.map > div').first().evaluate((el) => getComputedStyle(el.appendChild(Object.assign(document.createElement('a'), { target: '_blank' })), '::after').content)
+  expect(logo).toBe('none')
+})
+
 test('검색 로봇에게 공개할 화면만 알린다', async ({ request }) => {
   const robots = await (await request.get('/robots.txt')).text()
   for (const path of ['/api/', '/courses', '/popups']) expect(robots).toContain(`Disallow: ${path}`)

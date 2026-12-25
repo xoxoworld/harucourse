@@ -38,7 +38,7 @@ export function SavedCourse({ course, now, children }: { course: Omit<SavedView,
             ))}
           </ol>
           <PhotoCredit stops={stops} />
-          <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
+          <p className="hint"><span>{note.basis}</span> <span role="status">{note.change}</span></p>
           {children}
         </div>
       </div>

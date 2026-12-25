@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clock } from '../src/lib/course-text'
 import type { CourseResult } from '../src/server/make-course'
-import { open, openMore, otherDay, said } from './course-fixture'
+import { open, openMore, otherDay, said, translate } from './course-fixture'
 import { FAKE_SDK, fakeMap } from './fake-map'
 
 const stop = { address: '서울 성동구', lat: 37.5446, lng: 127.0557, hoursText: '10:00~22:00', restText: '매주 월요일-수요일', travel: { mode: 'walk', minutes: 8 } } as const
@@ -310,6 +310,22 @@ test('다시 맞출 수 없으면 빠듯한 구간을 알리고, 길을 받지 �
   await expect(page.getByText('이동 시간은 거리로 어림한 값입니다.')).toBeVisible()
 })
 
+test('브라우저 번역을 켠 채로 실제 길이 늦게 와도 멈추지 않고, 늦는 것을 알린다', async ({ page }) => {
+  await fakeMap(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve })
+  await page.route('**/api/courses/routes', async (route) => { await held; await route.fulfill({ json: { routes: [byKakao(600), null] } }) })
+  await page.goto('/')
+  await makeButton(page).click()
+  const leg = page.getByRole('list', { name: '일정' }).locator('.leg').first()
+  await expect(leg).toContainText('약')
+  await translate(page)
+  send()
+  await expect(leg).toHaveText(/걸어서 .*, \d+분 늦음, 길찾기/)
+  await expect(page.getByText('카카오맵에서 찾은 길 기준입니다.')).toBeVisible()
+})
+
 test('지도가 늦게 떠도 먼저 고른 번호가 강조된다', async ({ page }) => {
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
@@ -456,6 +472,7 @@ test('누르는 순간 버튼이 반응한다', async ({ page }) => {
   await page.goto('/')
   await makeButton(page).hover()
   await expect(makeButton(page)).toHaveCSS('opacity', '1')
+  await expect(makeButton(page)).not.toHaveCSS('background-image', 'none')
   await page.mouse.down()
   await expect(makeButton(page)).toHaveCSS('opacity', '0.6')
 })
@@ -468,7 +485,7 @@ test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 �
   await makeButton(page).click()
   const map = page.getByRole('region', { name: '지도' })
   const list = page.getByRole('list', { name: '일정' })
-  const both = map.getByRole('button', { name: '1번 제주국수, 2번 성수연방' })
+  const both = map.getByRole('button', { name: '1·2번 제주국수, 성수연방' })
   await expect(map.getByRole('button')).toHaveCount(2)
   await expect(both).toHaveText('1·2')
   for (const name of ['1번 제주국수', '2번 성수연방', '1번 제주국수']) {
@@ -533,16 +550,21 @@ test('만들기 버튼은 첫 화면부터 보이고, 초점이 간 칸을 가�
   await otherDay(page)
   await openMore(page)
   await page.getByRole('radio', { name: '성수' }).focus()
-  for (const label of ['날짜', '시작하는 시각', '끝나는 시각', '장소 이름', '바라는 점']) {
+  const reach = async (label: string) => {
     const field = page.getByLabel(label)
     for (let i = 0; i < 12 && !(await field.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
     await expect(field).toBeFocused()
     const { bottom, cover } = await field.evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, cover: document.querySelector('.submit')!.getBoundingClientRect().top }))
     expect(bottom, label).toBeLessThanOrEqual(cover)
   }
+  const fields = ['날짜', '시작하는 시각', '끝나는 시각', '카페', '장소 이름', '바라는 점']
+  for (const label of fields) await reach(label)
   await page.evaluate(() => scrollTo(0, 0))
   await page.getByRole('button', { name: '코스 만들기' }).click()
   await inView('그만두기')
+  // 기다리는 동안에는 붙어 있는 판이 더 높다.
+  await page.getByRole('radio', { name: '성수' }).focus()
+  for (const label of fields) await reach(label)
 })
 
 test('브라우저 글자를 두 배로 키우면 만들기 버튼이 화면에 붙어 양식을 가리지 않는다', async ({ page }) => {

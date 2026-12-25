@@ -23,10 +23,10 @@ async function Popups() {
           <li key={id}>
             <h2><Link href={`/popups/${id}`}>{title}</Link></h2>
             {lastDay < today && <p className="unsure">끝남</p>}
-            <p>{dayText(firstDay)}부터 {dayText(lastDay)}까지</p>
+            <p>{`${dayText(firstDay)}부터 ${dayText(lastDay)}까지`}</p>
             <p>{opens === null || closes === null ? '영업시간 미확인' : `${clock(opens)}부터 ${clock(closes)}까지`}</p>
             <p>{fromStation({ lat, lng })}</p>
-            {url && <p><a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} 링크 열기`}>링크 열기</a></p>}
+            {url && <p><a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} 링크 열기, 새 창`}>링크 열기</a></p>}
           </li>
         ))}
       </ul>
@@ -39,7 +39,7 @@ export default function PopupsPage() {
   return (
     <main className="page">
       <h1 className="sign">내 팝업</h1>
-      <p>등록한 팝업은 내 코스에만 들어갑니다. 코스를 만들 때 취향에서 &quot;팝업&quot;을 고르면 그날 하는 곳을 후보에 넣습니다.</p>
+      <p>등록한 팝업은 내 코스에만 들어갑니다. 코스를 만들 때 취향에서 “팝업”을 고르면 그날 하는 곳을 후보에 넣습니다.</p>
       <Suspense fallback={<p>불러오는 중입니다.</p>}><Popups /></Suspense>
     </main>
   )

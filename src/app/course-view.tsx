@@ -297,7 +297,7 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
               ))}
             </ol>
             <PhotoCredit stops={stops} />
-            <p className="hint">{note.basis} <span role="status">{note.change}</span></p>
+            <p className="hint"><span>{note.basis}</span> <span role="status">{note.change}</span></p>
             <div className="remake">
               <button ref={remakeButton} type="button" aria-disabled={pending || allPinned} onClick={remake}>
                 {pinned.length ? '고정한 곳만 두고 다시 짜기' : '모두 다시 짜기'}
@@ -313,11 +313,11 @@ export function CourseView({ request, course: first, account, resumed, onBack }:
 
       {Object.entries(DROPPED).map(([reason, label]) => {
         const titles = dropped.filter((place) => place.reason === reason).map(({ title }) => title)
-        return <Fragment key={reason}>{titles.length > 0 && <p className="notice">{label}: {titles.join(', ')}</p>}</Fragment>
+        return <Fragment key={reason}>{titles.length > 0 && <p className="notice">{`${label}: ${titles.join(', ')}`}</p>}</Fragment>
       })}
       <div className="said">
         <p role="status">{said}</p>
-        {past.length > 0 && !pending && <button type="button" onClick={undo}>{past.at(-1)!.name} 되돌리기</button>}
+        {past.length > 0 && !pending && <button type="button" onClick={undo}>{`${past.at(-1)!.name} 되돌리기`}</button>}
       </div>
     </article>
   )

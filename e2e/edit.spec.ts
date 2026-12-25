@@ -19,7 +19,7 @@ test('순서를 바꾸면 시각과 지도가 따라 바뀌고 초점이 남는�
   await expect(items.nth(0)).toContainText('12:00')
   await expect(page.getByRole('button', { name: '성수연방 뒤로' })).toBeFocused()
   await expect(said(page)).toHaveText('1번으로 옮김: 성수연방')
-  await expect(page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1번 성수연방' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1·2·3번 성수연방, 제주국수' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 

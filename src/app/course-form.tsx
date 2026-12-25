@@ -54,6 +54,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
   const ready = useReady()
   const form = useRef<HTMLFormElement>(null)
   const makeButton = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const near = Array.from({ length: NEAR_DAYS }, (_, i) => dayAfter(first, i))
   const day = !initial ? near[1] : near.includes(initial.date) ? initial.date : 'other'
 
@@ -66,6 +67,17 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
     setPicked({ start: Number(read('start')), end: Number(read('end')) })
     setEarliest(earliestStart(pickedDate(form.current!), new Date()))
   }, [initial])
+
+  // 만들기 버튼의 판은 알림이 나오면 높아진다. 잰 높이만큼 비워 두어 초점이 간 칸을 가리지 않게 한다.
+  useEffect(() => {
+    const root = document.documentElement.style
+    const watch = new ResizeObserver(() => {
+      const height = panel.current?.offsetHeight
+      root.setProperty('--panel', height ? `${height}px` : '')
+    })
+    watch.observe(panel.current!)
+    return () => { watch.disconnect(); root.removeProperty('--panel') }
+  }, [])
 
   function changeDate() {
     setRefused('')
@@ -105,7 +117,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
       <form ref={form} className="form" noValidate onSubmit={submit}>
         <div className="plate">
           <NextStation area={area} step={-1} onChange={changeArea} />
-          <h1 ref={headingRef} tabIndex={-1}><span className="unseen">하루코스 </span>{area.name}</h1>
+          <h1 ref={headingRef} tabIndex={-1}><span className="unseen">하루코스 </span><span>{area.name}</span></h1>
           <NextStation area={area} step={1} onChange={changeArea} />
         </div>
         <p className="lead">AI가 고른 곳을 여는 시각에 맞춰 잇습니다.</p>
@@ -158,7 +170,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
 
         {/* 화면이 준비되기 전에 펼쳤으면 서버가 보낸 것과 다르다. */}
         <details className="details" open={!!(initial?.must?.length || initial?.note)} suppressHydrationWarning>
-          <summary><strong>더 자세히</strong> <span className="hint">꼭 갈 곳{must.length > 0 && ` ${must.length}곳`}, 바라는 점</span></summary>
+          <summary><strong>더 자세히</strong> <span className="hint">{`꼭 갈 곳${must.length ? ` ${must.length}곳` : ''}, 바라는 점`}</span></summary>
           <div>
             <MustPicker key={area.id} areaId={area.id} ids={must} onChange={(ids) => { setMust(ids); setEmptied(false) }} />
             <label className="field">
@@ -170,7 +182,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
         </details>
         <p className="hint" role="status">{emptied && '동네가 바뀌어 꼭 갈 곳을 비웠습니다.'}</p>
 
-        <div className="submit">
+        <div ref={panel} className="submit">
           <p role="alert" className="error">{refused || error}</p>
           <button
             type="button" className="sample" disabled={!ready} aria-disabled={!!pending}
@@ -178,11 +190,10 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
           >
             예시 보기
           </button>
-          <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={!!pending}>{area.name} 코스 만들기</button>
+          <button ref={makeButton} type="submit" className="make" disabled={!ready} aria-disabled={!!pending}>{`${area.name} 코스 만들기`}</button>
+          {/* 브라우저 번역은 글을 다른 것으로 바꿔 끼운다. 바뀌는 글은 어디서나 한 요소에 하나만 두어야 React가 놓치지 않는다. */}
           <p role="status" className="hint">
-            {pending === 'make' && '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.'}
-            {pending === 'sample' && '예시 코스를 불러오고 있습니다.'}
-            {stopped && STOPPED}
+            {pending === 'make' ? '코스를 만들고 있습니다. 1분 가까이 걸릴 수 있습니다.' : pending === 'sample' ? '예시 코스를 불러오고 있습니다.' : stopped && STOPPED}
           </p>
           {pending === 'make' && <Waiting returnTo={makeButton} onStop={onStop} />}
         </div>

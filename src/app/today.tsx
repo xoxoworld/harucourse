@@ -23,7 +23,7 @@ export function Today({ date, stops, now: first }: { date: string; stops: ShownS
       <p>{step.label}</p>
       {step.title && <h2>{step.title}</h2>}
       <p>{step.text}</p>
-      {step.href && <a href={step.href} target="_blank" rel="noopener" aria-label={`${step.to} 길찾기`}>길찾기</a>}
+      {step.href && <a href={step.href} target="_blank" rel="noopener" aria-label={`${step.to} 길찾기, 새 창`}>길찾기</a>}
     </section>
   )
 }

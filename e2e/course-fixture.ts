@@ -29,6 +29,24 @@ export async function open(page: Page, made: CourseResult = course) {
 }
 export const said = (page: Page) => page.locator('.said [role=status]')
 
+/** 크롬 번역은 글을 떼어 내고 <font>로 감싼 번역을 끼운다. React는 떼어 낸 글을 그대로 쥐고 있다. */
+export const translate = (page: Page) => page.evaluate(() => {
+  const swap = (text: Text) => {
+    if (!text.data.trim() || text.parentElement!.closest('font, select, script, style')) return
+    const font = document.createElement('font')
+    font.textContent = text.data
+    text.replaceWith(font)
+  }
+  const all = (root: Node) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const texts: Text[] = []
+    while (walker.nextNode()) texts.push(walker.currentNode as Text)
+    texts.forEach(swap)
+  }
+  all(document.body)
+  new MutationObserver((changes) => changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node.isConnected).forEach((node) => (node instanceof Text ? swap(node) : all(node)))).observe(document.body, { childList: true, subtree: true })
+})
+
 export const openMore = (page: Page) => page.getByText('더 자세히').click()
 export const otherDay = (page: Page) => page.getByRole('radio', { name: '다른 날' }).check()
 export const openLogin = (page: Page) => page.getByRole('navigation', { name: '계정' }).getByRole('button', { name: '로그인', exact: true }).click()

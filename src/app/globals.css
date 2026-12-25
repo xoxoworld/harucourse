@@ -34,7 +34,7 @@
 /* 화면 아래에 붙는 메뉴의 높이. 아래에 붙는 다른 것은 그 위에 놓는다. 글자를 키워도 화면을 더 가리지 않게 px로 막는다. */
 :root { --menu: min(4rem, 72px); }
 /* 초점이 간 칸을 메뉴와 그 위에 붙는 버튼, 알림이 가리지 않게 한다. 사파리는 글 쓰는 칸의 scroll-margin을 보지 않아 여기에 쓴다. */
-html { scroll-padding-bottom: calc(var(--menu) + 7rem); }
+html { scroll-padding-bottom: calc(var(--menu) + var(--panel, 6rem) + 1rem); }
 body {
   margin: 0;
   padding-bottom: var(--menu);
@@ -58,6 +58,11 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .loading { padding: 2.5rem 0; }
 /* 내용이 오면 바닥글이 밀려 내려가므로, 처음부터 화면 밖에 둔다. */
 .coming { min-height: 100vh; }
+/* Tab을 처음 누를 때만 내려온다. */
+.skip { position: absolute; z-index: 4; left: 1.25rem; top: 0.375rem; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.5rem; background: var(--ink); color: var(--board); font-weight: 600; text-decoration: none; }
+.skip:not(:focus) { transform: translateY(-200%); }
+/* 새 창으로 열린다는 표시. 아이폰은 화살표 글자를 그림 글자로 바꾸므로 그려 넣는다. 빗금 뒤는 읽어 주는 글이다. 카카오맵이 그리는 로고 링크에는 덧그리지 않는다. 고대비 테마는 그러데이션을 지우므로 빗금을 지킨다. */
+a[target='_blank']:not(.map a)::after { content: ''; content: '' / '새 창'; display: inline-block; flex: none; width: 0.5em; height: 0.5em; margin: 0 0.15em 0 0.3em; border: solid; border-width: 0.125em 0.125em 0 0; background: linear-gradient(to bottom right, transparent 44%, currentColor 0 56%, transparent 0); forced-color-adjust: preserve-parent-color; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .bar { display: flex; align-items: center; gap: 0 1rem; flex-wrap: wrap; min-height: 3.5rem; }
@@ -67,10 +72,10 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .account .name { flex: 1; min-width: 4rem; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .account-said { flex-basis: 100%; text-align: right; }
 .ask { width: min(22rem, calc(100vw - 2.5rem)); max-height: 100%; padding: 1.25rem; border: 0; border-radius: 0.5rem; background: var(--board); color: var(--ink); font-size: 1rem; }
-.ask:popover-open { display: grid; gap: 0.75rem; }
+.ask[open] { display: grid; gap: 0.75rem; }
 .ask::backdrop { background: rgb(10 16 32 / 0.5); }
-/* popover를 모르는 브라우저(iOS 16)에서는 창이 늘 펼쳐지고 버튼도 듣지 않는다. 로그인은 내 코스와 저장 버튼에서 한다. */
-@supports not selector(:popover-open) { .ask, [popovertarget] { display: none; } }
+/* 창이 열려 있는 동안 뒤 화면을 멈춘다. 이 창은 모든 화면에 하나뿐이라 :has를 써도 숨어 있는 화면에 걸리지 않는다. */
+html:has(.ask[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .menu { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--menu); background: var(--board); border-top: 1px solid var(--platform); }
 .menu a { display: grid; place-content: center; justify-items: center; gap: 0.125rem; font-size: min(0.8125rem, 4vw); color: var(--muted); text-decoration: none; }
 .menu svg { width: min(1.5rem, 28px); height: min(1.5rem, 28px); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -440,6 +445,13 @@ a.make { display: grid; place-content: center; text-decoration: none; }
   .course-body > .notice { align-self: start; margin-right: 1.25rem; }
   .preview > .notice { place-self: center; margin: 1.25rem; background: var(--board); }
   .plan .stops { padding-top: 0; }
+}
+
+/* 마우스를 올리면 버튼은 글자색으로 옅게 물들고 글은 밑줄로 답한다. 손가락으로 누른 뒤에 남지 않게 마우스에만 쓴다. */
+@media (hover: hover) {
+  :is(button, .make, .today a, .saved-list a, .near-days label, .tastes label):hover:not(:disabled, [aria-disabled='true']) { background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0); }
+  :is(.menu a, .logo, .regions label, .station):hover, .details summary:hover strong, .stop summary:hover h2 { text-decoration: underline; text-underline-offset: 0.25em; }
+  a:hover { text-decoration-thickness: 0.125em; }
 }
 
 /* 대비를 높이는 설정에서는 옅은 배경으로만 구별하던 것에 테두리를 준다. :where여야 초점 표시를 덮지 않는다. */

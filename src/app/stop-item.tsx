@@ -47,7 +47,7 @@ export function StopItem({ ref, stop, previous, number, last, selected, pinned, 
     <li ref={ref} className="stop" data-selected={selected}>
       {stop.travel && previous && (
         <a className="leg" href={kakaoRouteUrl(previous, stop, stop.travel.mode)} target="_blank" rel="noopener">
-          {travelText(stop.travel)}{stop.late && `, ${stop.late}분 늦음`}, 길찾기
+          {`${travelText(stop.travel)}${stop.late ? `, ${stop.late}분 늦음` : ''}, 길찾기`}
         </a>
       )}
       <button type="button" className="node" aria-pressed={selected} aria-label={`${number}번 ${stop.title}`} onClick={onSelect}>
@@ -72,7 +72,7 @@ export function StopItem({ ref, stop, previous, number, last, selected, pinned, 
           {stop.hoursText && <p className="source">영업시간: {stop.hoursText}</p>}
           {stop.restText && <p className="source">휴무일: {stop.restText}</p>}
           <p className="address">
-            {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기`}>카카오맵에서 보기</a>
+            {stop.address} <a href={kakaoPlaceUrl(stop)} target="_blank" rel="noopener" aria-label={`${stop.title} 카카오맵에서 보기, 새 창`}>카카오맵에서 보기</a>
           </p>
           {children}
           {stop.taste !== 'popup' && <ReportPlace placeId={stop.placeId} title={stop.title} />}

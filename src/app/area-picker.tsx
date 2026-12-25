@@ -13,7 +13,7 @@ export function NextStation({ area, step, onChange }: Props & { step: -1 | 1 }) 
   const next = stations.at((stations.indexOf(area) + step) % stations.length)!
   return (
     <button type="button" className="near" aria-label={`${next.name}, ${step < 0 ? '이전' : '다음'} 동네`} onClick={() => onChange(next)}>
-      {step < 0 && <span aria-hidden="true">‹</span>}{next.name}{step > 0 && <span aria-hidden="true">›</span>}
+      {step < 0 && <span aria-hidden="true">‹</span>}<span>{next.name}</span>{step > 0 && <span aria-hidden="true">›</span>}
     </button>
   )
 }

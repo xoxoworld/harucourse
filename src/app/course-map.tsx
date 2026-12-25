@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { groupPins, pinText } from '../lib/group-pins'
+import { groupPins, pinName, pinText } from '../lib/group-pins'
 import { legKey, type Routes } from '../lib/real-course'
 import type { PlannedStop } from '../server/plan-course'
 import { loadSdk, type KakaoMap, type Overlay } from './kakao-sdk'
@@ -60,7 +60,7 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
           button.type = 'button'
           button.className = 'node'
           button.textContent = pinText(group)
-          button.setAttribute('aria-label', group.map((i) => `${i + 1}번 ${stops[i].title}`).join(', '))
+          button.setAttribute('aria-label', pinName(group, stops.map(({ title }) => title)))
           button.onclick = () => {
             const { selected: now, onSelect: select } = latest.current
             const next = group[(now === null ? 0 : group.indexOf(now) + 1) % group.length]

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { db } from '../src/server/db'
 import { signIn } from '../test/setup/auth'
-import { course } from './course-fixture'
+import { course, translate } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 const updatedAt = new Date('2027-01-02T16:00:00Z') // 서울 1월 3일
@@ -83,7 +83,7 @@ test('공유하면 로그인하지 않은 사람도 보고, 끄면 볼 수 없�
   await expect(main.getByRole('heading', { name: '성수 하루코스' })).toBeVisible()
   await expect(guest).toHaveTitle('성수 하루코스')
   await expect(main.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
-  await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })).toBeVisible()
+  await expect(guest.getByRole('region', { name: '지도' }).getByRole('button', { name: '1·2·3번 제주국수, 성수연방' })).toBeVisible()
   await expect(main).toContainText('1월 3일에 저장한 코스입니다. 영업시간은 바뀌었을 수 있으니 가기 전에 한 번 더 확인하세요.')
   for (const name of [/앞으로$/, /바꾸기$/, /고정$/, /저장/, /삭제/, /공유/]) await expect(main.getByRole('button', { name })).toHaveCount(0)
   await main.locator('summary').first().click()
@@ -262,10 +262,29 @@ test('홈 화면에 추가할 이름과 아이콘이 있다', async ({ page, req
   expect((await request.get((await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!)).ok()).toBe(true)
 })
 
+test('브라우저 번역을 켠 채로 공유를 켜고 꺼도 목록에 바로 보인다', async ({ page }) => {
+  const [id] = await owner(page)
+  await page.goto('/courses')
+  const link = page.getByRole('link', { name: /성수 하루코스/ })
+  await expect(link).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await translate(page)
+  for (const [button, shown] of [['공유 링크 만들기', 1], ['공유 끄기', 0]] as const) {
+    await link.click()
+    await expect(page).toHaveURL(`/courses/${id}`)
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByRole('button', { name: shown ? '공유 끄기' : '공유 링크 만들기' })).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL('/courses')
+    await expect(link).toBeVisible()
+    await expect(link.getByText('공유 중')).toHaveCount(shown)
+  }
+})
+
 test('공유를 켜고 꺼도 지도를 다시 그리지 않고 고른 장소가 남는다', async ({ page }) => {
   const [id] = await owner(page)
   await page.goto(`/courses/${id}`)
-  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '2번 성수연방' })
+  const pin = page.getByRole('region', { name: '지도' }).getByRole('button', { name: '1·2·3번 제주국수, 성수연방' })
   await pin.click()
   await pin.evaluate((el) => { el.dataset.kept = 'yes' })
   for (const name of ['공유 링크 만들기', '공유 끄기']) {

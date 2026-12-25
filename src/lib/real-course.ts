@@ -37,7 +37,7 @@ export function routeNote({ stops, moved }: { stops: ShownStop[]; moved: boolean
   const late = stops.flatMap((stop, i) => (stop.late ? [`${i + 1}번`] : []))
   if (!legs.some(({ exact }) => exact)) return { basis: legs.length ? '이동 시간은 거리로 어림한 값입니다.' : '', change: '' }
   return {
-    basis: `이동 시간은 카카오맵에서 찾은 길 기준입니다.${legs.some(({ exact }) => !exact) ? ' "약"이 붙은 곳은 어림한 값입니다.' : ''}`,
+    basis: `이동 시간은 카카오맵에서 찾은 길 기준입니다.${legs.some(({ exact }) => !exact) ? ' “약”이 붙은 곳은 어림한 값입니다.' : ''}`,
     change: moved ? '길이 어림보다 멀어 시각을 다시 맞췄습니다.' : late.length ? `${late.join(', ')}까지 가는 길이 빠듯합니다. 앞 장소에서 조금 일찍 나오세요.` : '',
   }
 }

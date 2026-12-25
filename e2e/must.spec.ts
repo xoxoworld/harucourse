@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { course, openMore } from './course-fixture'
+import { course, openMore, translate } from './course-fixture'
 import { fakeMap } from './fake-map'
 
 const place = (id: string, title: string, taste = 'cafe') => ({ id, title, taste, address: `서울 성동구 ${id}길` })
@@ -60,6 +60,33 @@ test('이름으로 찾아 넣으면 그 번호를 보내고, 나온 코스에서
   await expect(chosen(page)).toHaveText(/성수연방/)
 })
 
+test('브라우저 번역을 켜도 멈추지 않고, 고른 동네와 넣은 곳을 보여 준다', async ({ page }) => {
+  await setUp(page)
+  await page.route('**/api/courses', (route) => route.fulfill({ status: 503, json: { message: '지금은 만들 수 없습니다.' } }))
+  await page.route('**/api/courses/sample/**', (route) => route.fulfill({ status: 503 }))
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await openMore(page)
+  await translate(page)
+  await page.getByRole('radio', { name: '서북' }).check()
+  await page.getByRole('radio', { name: '합정' }).check()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('하루코스 합정')
+  const make = page.getByRole('button', { name: '합정 코스 만들기' })
+  await add(page, '어니언', '카페 어니언')
+  await expect(page.locator('summary')).toContainText('꼭 갈 곳 1곳, 바라는 점')
+  await page.getByRole('button', { name: '카페 어니언 빼기' }).click()
+  await expect(page.locator('summary')).toContainText('꼭 갈 곳, 바라는 점')
+  await page.getByRole('button', { name: '예시 보기' }).click()
+  await expect(page.locator('.submit [role=alert]')).not.toBeEmpty()
+  await make.click()
+  await expect(page.locator('.submit [role=alert]')).toHaveText('지금은 만들 수 없습니다.')
+  await page.route('**/api/courses', () => {})
+  await make.click()
+  await page.getByRole('button', { name: '그만두기' }).click()
+  await expect(page.locator('.submit [role=status]')).toContainText('그만두었습니다.')
+  await expect(make).toBeVisible()
+})
+
 test('넣지 않으면 보내는 것이 지금과 같다', async ({ page }) => {
   const { sent } = await setUp(page)
   await page.goto('/')
@@ -98,9 +125,9 @@ test('목록을 못 받으면 다시 받을 수 있고, 거절한 이유를 보�
   await page.goto('/')
   await openMore(page)
   await search(page).focus()
-  await expect(box(page).getByRole('status')).toHaveText('장소 목록을 받지 못했습니다.')
+  await expect(box(page).getByRole('status')).toHaveText('장소 목록을 받지 못했습니다. 연결을 확인하고 다시 받아 주세요.')
   await page.keyboard.type('제주') // 글자마다 다시 받지 않는다
-  await expect(box(page).getByRole('status')).toHaveText('장소 목록을 받지 못했습니다.')
+  await expect(box(page).getByRole('status')).toHaveText('장소 목록을 받지 못했습니다. 연결을 확인하고 다시 받아 주세요.')
   await page.getByRole('button', { name: '다시 받기' }).click()
   await add(page, '제주', '제주국수')
   const message = '제주국수에 갈 수 없습니다. 그 시각에 영업하지 않습니다.'

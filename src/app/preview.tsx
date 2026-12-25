@@ -49,9 +49,9 @@ export function Preview({ area, date, pending, onOpen }: { area: Area; date: str
         <>
           <CourseMap stops={stops} routes={NO_ROUTES} selected={selected} onSelect={setSelected} />
           <div className="preview-day">
-            <h2>{shown.area.name}에서 보내는 하루, 예시</h2>
+            <h2>{`${shown.area.name}에서 보내는 하루, 예시`}</h2>
             <button type="button" aria-disabled={pending} onClick={() => onOpen(shown.request)}>이 코스 자세히 보기</button>
-            <p className="hint">{dayText(shown.request.date)}, {clock(shown.request.start)}부터 {clock(shown.request.end)}까지 AI 없이 짠 코스입니다.</p>
+            <p className="hint">{`${dayText(shown.request.date)}, ${clock(shown.request.start)}부터 ${clock(shown.request.end)}까지 AI 없이 짠 코스입니다.`}</p>
             <ol>
               {stops.map((stop, i) => (
                 <li key={stop.placeId} data-selected={i === selected}>

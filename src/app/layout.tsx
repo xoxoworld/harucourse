@@ -52,13 +52,14 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="ko" className={`${sign.variable} ${text.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: FOLLOW_TEXT_SIZE }} /></head>
       <body>
+        <a href="#content" className="skip">본문 바로가기</a>
         <header className="bar">
           <HomeLink className="logo">하루코스</HomeLink>
           {/* 주소를 읽어야 지금 화면을 표시할 수 있다. */}
           <Suspense><MainMenu /></Suspense>
           <nav className="account" aria-label="계정"><Suspense><Account /></Suspense></nav>
         </header>
-        {children}
+        <div id="content">{children}</div>
         <footer className="footer">
           <p>장소 정보: 한국관광공사 TourAPI</p>
           <p>이동 시간은 실제와 다를 수 있습니다. 가기 전에 영업시간을 한 번 더 확인하세요.</p>
