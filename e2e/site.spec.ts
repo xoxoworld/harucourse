@@ -155,3 +155,12 @@ test('글 속이 아니라 홀로 놓인 링크는 44px까지 눌린다', async 
   }
   expect((await page.getByRole('contentinfo').getByRole('link', { name: '문의' }).boundingBox())!.width).toBeGreaterThanOrEqual(44)
 })
+
+test('첫 화면은 한글 글꼴을 조각조각 받지 않는다. 늘었으면 scripts/subset-fonts.mts를 돌린다', async ({ page }) => {
+  const fonts: string[] = []
+  page.on('request', (request) => { if (request.resourceType() === 'font') fonts.push(request.url()) })
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.evaluate(() => document.fonts.ready)
+  expect(fonts.length).toBeGreaterThan(0)
+  expect(fonts.length).toBeLessThanOrEqual(6)
+})

@@ -1,8 +1,11 @@
-import { reportSchema } from '../../../lib/report'
+import { z } from 'zod'
+import { REPORT_KINDS, type ReportKind } from '../../../lib/report'
 import { db } from '../../../server/db'
 import { clientIp, personKey, takeUsage } from '../../../server/usage'
 
 const PER_PERSON = 10
+/** 팝업의 번호는 숫자가 아니다. 팝업은 등록한 사람이 직접 고치므로 받지 않는다. */
+const reportSchema = z.object({ placeId: z.string().regex(/^\d{1,20}$/), kind: z.enum(Object.keys(REPORT_KINDS) as ReportKind[]) })
 
 /** 계정이나 IP와 잇지 않고 장소와 까닭마다 횟수만 센다. */
 export async function POST(request: Request) {
