@@ -2,9 +2,11 @@
 
 동네, 날짜, 시간, 취향을 고르면 서울 하루 코스를 지도와 일정으로 짜 주는 앱입니다. 지금은 서울 도심, 서북, 동북, 동부의 19개 동네를 고를 수 있습니다.
 
-AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각과 이동 시간, 그날 영업하는지는 코드가 계산하고, 갈 수 없는 곳은 뺍니다. 모르는 영업시간은 "미확인"이라고 보여 줍니다. AI를 쓸 수 없으면 미리 정한 예시 코스를 같은 검사를 거쳐 보여 줍니다.
+AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각과 이동 시간, 그날 영업하는지는 코드가 계산하고, 갈 수 없는 곳은 뺍니다. 영업시간이나 쉬는 날을 모르면 무엇을 확인할지 적어 줍니다. AI를 쓸 수 없으면 미리 정한 예시 코스를 같은 검사를 거쳐 보여 줍니다.
 
 일정을 내리면 지도가 지나는 장소를 따라갑니다. 이동 시간은 카카오맵의 실제 도보와 대중교통 길로 보여 주고, 길을 받지 못하면 어림값에 "약"을 붙입니다. 코스 날짜가 오늘이면 지금 있을 곳과 출발할 시각을 맨 위에 보여 줍니다.
+
+화면은 지하철역 이름 표지판을 본떴습니다. 휴대폰은 아래쪽 메뉴로 오가고, PC는 조건 옆에 고른 동네의 예시 코스와 지도를 함께 보여 줍니다. 장소 정보가 다르면 그 자리에서 알릴 수 있습니다.
 
 나온 코스는 고칠 수 있습니다. 순서를 바꾸거나 한 곳만 바꾸면 AI 없이 시각을 다시 계산하고, 마음에 드는 곳을 고정하면 나머지만 AI가 다시 짭니다. 꼭 갈 곳을 3곳까지 미리 넣으면 모두 들어간 코스를 짜고, 갈 수 없으면 이유를 알립니다.
 
@@ -17,7 +19,7 @@ AI는 후보 번호와 순서, 머무는 시간, 이유만 고릅니다. 시각�
 - 기술: Next.js 16, TypeScript, PostgreSQL + Prisma 7, Gemini API, 카카오맵, Better Auth, Vitest, Playwright
 
 - 설계: `docs/superpowers/specs/2026-12-22-harucourse-design.md`
-- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록), `docs/stage4-accuracy.md`(정확도), `docs/stage5-result.md`(긴 하루 채우기), `docs/stage6-result.md`(동네 넓히기), `docs/stage7a-result.md`(사진과 보내기), `docs/stage7b-result.md`(꼭 갈 곳), `docs/stage8a-result.md`(스크롤 코스 화면), `docs/stage8b-result.md`(실제 길찾기), `docs/stage8c-result.md`(그날 쓰는 화면), `docs/stage8d-result.md`(출시 점검)
+- 측정 결과: `docs/stage1a-result.md`(영업시간), `docs/stage1b-result.md`(AI와 지도), `docs/stage2a-result.md`(고쳐 쓰기), `docs/stage3a-result.md`(로그인과 공유), `docs/stage3b-result.md`(팝업 등록), `docs/stage4-accuracy.md`(정확도), `docs/stage5-result.md`(긴 하루 채우기), `docs/stage6-result.md`(동네 넓히기), `docs/stage7a-result.md`(사진과 보내기), `docs/stage7b-result.md`(꼭 갈 곳), `docs/stage8a-result.md`(스크롤 코스 화면), `docs/stage8b-result.md`(실제 길찾기), `docs/stage8c-result.md`(그날 쓰는 화면), `docs/stage8d-result.md`(출시 점검), `docs/stage8e-result.md`(정보가 달라요), `docs/stage9-result.md`(새 화면)
 - 장소 정보와 사진 출처: 한국관광공사 TourAPI
 
 ## 로컬 실행
