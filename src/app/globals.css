@@ -63,6 +63,8 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .ask { width: min(22rem, calc(100vw - 2.5rem)); padding: 1.25rem; border: 0; border-radius: 0.5rem; background: var(--board); color: var(--ink); font-size: 1rem; }
 .ask:popover-open { display: grid; gap: 0.75rem; }
 .ask::backdrop { background: rgb(10 16 32 / 0.5); }
+/* popover를 모르는 브라우저(iOS 16)에서는 창이 늘 펼쳐지고 버튼도 듣지 않는다. 로그인은 내 코스와 저장 버튼에서 한다. */
+@supports not selector(:popover-open) { .ask, [popovertarget] { display: none; } }
 .menu { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--menu); background: var(--board); border-top: 1px solid var(--platform); }
 .menu a { display: grid; place-content: center; justify-items: center; gap: 0.125rem; font-size: min(0.8125rem, 4vw); color: var(--muted); text-decoration: none; }
 .menu svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
