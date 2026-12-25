@@ -1,5 +1,6 @@
 import type { PlannedStop } from '../server/plan-course'
 import { buildCourse, type Problem } from './course'
+import type { Point, Travel } from './travel'
 
 export type EditPlace = Pick<PlannedStop, 'placeId' | 'title' | 'address' | 'taste' | 'lat' | 'lng' | 'hoursText' | 'restText' | 'reason' | 'until' | 'photo'> & {
   stayMinutes: number
@@ -12,8 +13,9 @@ export const toEditPlace = ({ placeId, title, address, taste, lat, lng, hoursTex
 export function reschedule(
   input: { date: string; start: number; end: number },
   places: EditPlace[],
+  travelOf?: (from: Point, to: Point) => Travel,
 ): { ok: true; stops: PlannedStop[] } | { ok: false; title: string; reason: Problem['reason'] } {
-  const { stops, problems } = buildCourse({ ...input, places: places.map((place) => ({ ...place, id: place.placeId })) }, places)
+  const { stops, problems } = buildCourse({ ...input, travelOf, places: places.map((place) => ({ ...place, id: place.placeId })) }, places)
   const byId = new Map(places.map((place) => [place.placeId, place]))
   if (problems.length) return { ok: false, title: byId.get(problems[0].placeId)!.title, reason: problems[0].reason }
   return {

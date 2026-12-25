@@ -2,9 +2,9 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { TASTE_NAMES } from '../lib/course-request'
 import { clock, hoursLabel, kakaoPlaceUrl, kakaoRouteUrl, reasonText, travelText, untilText } from '../lib/course-text'
 import type { Photo } from '../server/candidates'
-import type { PlannedStop } from '../server/plan-course'
+import type { ShownStop } from '../lib/real-course'
 
-type Props = { ref?: Ref<HTMLLIElement>; stop: PlannedStop; previous?: PlannedStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
+type Props = { ref?: Ref<HTMLLIElement>; stop: ShownStop; previous?: ShownStop; number: number; last: boolean; selected: boolean; pinned?: boolean; onSelect: () => void; children?: ReactNode }
 
 /** 접힌 동안에는 받지 않는다. 변경 금지(3유형)가 많아 자르거나 다시 압축하지 않고 원본을 그대로 보여 준다. */
 function PlacePhoto({ title, photo }: { title: string; photo: Photo }) {
@@ -29,7 +29,7 @@ export function StopItem({ ref, stop, previous, number, last, selected, pinned, 
     <li ref={ref} className="stop" data-selected={selected}>
       {stop.travel && previous && (
         <a className="leg" href={kakaoRouteUrl(previous, stop, stop.travel.mode)} target="_blank" rel="noopener">
-          {travelText(stop.travel)}, 길찾기
+          {travelText(stop.travel)}{stop.late && `, ${stop.late}분 늦음`}, 길찾기
         </a>
       )}
       <button type="button" className="node" aria-pressed={selected} aria-label={`${number}번 ${stop.title}`} onClick={onSelect}>

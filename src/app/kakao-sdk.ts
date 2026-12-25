@@ -16,7 +16,7 @@ export type KakaoMaps = {
   LatLng: new (lat: number, lng: number) => LatLng
   LatLngBounds: new () => { extend(position: LatLng): void }
   Map: new (el: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap
-  Polyline: new (options: { map: KakaoMap; path: LatLng[]; strokeWeight: number; strokeColor: string; strokeOpacity: number }) => object
+  Polyline: new (options: { map: KakaoMap; path: LatLng[]; strokeWeight: number; strokeColor: string; strokeOpacity: number }) => { setPath(path: LatLng[]): void }
   CustomOverlay: new (options: { map?: KakaoMap; position: LatLng; content: HTMLElement; clickable?: boolean; yAnchor?: number }) => Overlay
 }
 declare global {

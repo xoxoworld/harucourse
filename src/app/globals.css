@@ -240,6 +240,7 @@ a.make { display: grid; place-content: center; text-decoration: none; }
 .stop:last-child::before { bottom: auto; height: 3.5rem; }
 .stop:only-child::before { display: none; }
 .leg { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: 0.5rem; color: var(--muted); }
+.plan > .hint { margin-bottom: 1.5rem; }
 .stop-body { min-width: 0; }
 .stop summary { position: relative; display: grid; gap: 0.125rem; padding: 0 min(2rem, 8vw) 0.5rem 0; list-style: none; cursor: pointer; }
 .stop summary::-webkit-details-marker { display: none; }

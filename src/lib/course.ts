@@ -25,7 +25,7 @@ const roundUp = (minutes: number) => Math.ceil(minutes / 5) * 5
 
 /** 고른 순서대로 시각을 매긴다. 갈 수 없는 곳은 빼고 이유를 남긴다. */
 export function buildCourse(
-  { maxWait = MAX_WAIT, ...input }: { date: string; start: number; end: number; places: CoursePlace[]; maxWait?: number },
+  { maxWait = MAX_WAIT, travelOf = travelBetween, ...input }: { date: string; start: number; end: number; places: CoursePlace[]; maxWait?: number; travelOf?: (from: Point, to: Point) => Travel },
   picks: Pick[],
 ): { stops: Stop[]; problems: Problem[] } {
   const places = new Map(input.places.map((place) => [place.id, place]))
@@ -44,7 +44,7 @@ export function buildCourse(
     if (!Number.isInteger(stayMinutes) || stayMinutes < MIN_STAY || stayMinutes > MAX_STAY) { reject('bad-stay'); continue }
     const stay = roundUp(stayMinutes)
 
-    const travel: Travel | null = previous && travelBetween(previous, place)
+    const travel: Travel | null = previous && travelOf(previous, place)
     const arrival: number = roundUp(leftAt + (travel?.minutes ?? 0))
     const hours = hoursOn(place.hoursText, place.restText, input.date)
     const start: number | undefined = hours
