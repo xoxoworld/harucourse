@@ -25,10 +25,11 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
   useEffect(() => { latest.current = { selected, routes, onSelect } })
 
   useEffect(() => {
+    const el = box.current
+    if (!el) return // 지도를 불러오지 못한 뒤에는 그릴 자리가 없다.
     let left = false
     // 휴대폰을 눕히거나 창을 넓히면 새 크기에 맞춘다. 처음 지켜볼 때도 한 번 불리므로 고른 곳을 잃지 않게 한다.
     const resized = new ResizeObserver(() => { drawn.current?.map.relayout(); drawn.current?.show(latest.current.selected) })
-    const el = box.current!
     loadSdk().then((maps) => {
       if (left) return
       const positions = stops.map(({ lat, lng }) => new maps.LatLng(lat, lng))

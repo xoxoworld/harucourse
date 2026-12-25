@@ -361,13 +361,19 @@ test('만드는 중에 여러 번 눌러도 요청은 한 번만 간다', async 
   expect(count).toBe(1)
 })
 
-test('지도가 안 떠도 일정은 보인다', async ({ page }) => {
+test('지도가 안 떠도 일정은 보이고 순서를 바꿀 수 있다', async ({ page }) => {
   await blockMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
   await makeButton(page).click()
   await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
-  await expect(page.getByRole('list', { name: '일정' }).getByRole('listitem')).toHaveCount(3)
+  const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await items.nth(0).locator('summary').click()
+  for (const i of [1, 2]) {
+    await page.getByRole('button', { name: '제주국수 뒤로' }).click()
+    await expect(items.nth(i)).toContainText('제주국수')
+  }
 })
 
 test('키보드만으로 만들 수 있다', async ({ page }) => {
@@ -485,6 +491,8 @@ test('누르는 순간 버튼이 반응한다', async ({ page }) => {
 })
 
 test('겹치는 핀은 하나로 묶이고, 누를 때마다 다음 장소를 고른다', async ({ page }) => {
+  // 화면이 움직이는 동안 누르면 Playwright가 맨 위나 맨 아래로 스크롤하기도 해서, 고른 곳이 바뀐다.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => { Object.assign(window, { fakeScale: 10_000 }) }) // 1번과 2번은 26px 떨어지고, 3번은 멀다
   await fakeMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: { ...course, stops: course.stops.map((each, i) => (i === 2 ? { ...each, lng: 127.07 } : each)) } }))
