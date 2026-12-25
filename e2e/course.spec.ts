@@ -86,9 +86,8 @@ test('접힌 목록은 작은 사진만 받고, 펼치면 큰 사진과 출처�
   await makeButton(page).click()
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
   await expect(items).toHaveCount(3)
-  await page.waitForLoadState('networkidle')
   // 작은 사진이 없으면 원본을 한 번 더 찾는다.
-  expect(asked.map((url) => url.split('/').at(-1)).sort()).toEqual(['gone_image2_1.jpg', 'gone_image3_1.jpg', 'tall_image3_1.jpg'])
+  await expect.poll(() => asked.map((url) => url.split('/').at(-1)).sort()).toEqual(['gone_image2_1.jpg', 'gone_image3_1.jpg', 'tall_image3_1.jpg'])
   await expect(items.nth(0).locator('.small')).toHaveCSS('object-fit', 'contain')
   for (const i of [1, 2]) await expect(items.nth(i).getByText('사진 없음')).toBeVisible()
   await expect(page.getByText('사진: 한국관광공사', { exact: true })).toBeVisible()
@@ -725,6 +724,7 @@ test('정보가 다르면 까닭을 골라 알리고, 실패하면 다시 고를
   await page.goto('/')
   await page.getByRole('button', { name: '코스 만들기' }).click()
   const items = page.getByRole('list', { name: '일정' }).getByRole('listitem')
+  await expect(items).toHaveCount(2)
   await items.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true }))
   const open = items.nth(0).getByRole('button', { name: `${first.title} 정보가 달라요` })
   await open.click()

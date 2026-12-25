@@ -75,6 +75,7 @@ test('새 탭으로 열거나 다른 화면에 다녀와도 보던 코스는 남
 
 test('첫 화면은 스크롤하지 않아도 더 자세히까지 보이고, 메뉴가 바닥글을 가리지 않는다', async ({ page }) => {
   await page.goto('/')
+  await page.waitForLoadState('networkidle')
   const { bottom, cover } = await page.locator('.details').evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, cover: document.querySelector('.submit')!.getBoundingClientRect().top }))
   expect(bottom).toBeLessThanOrEqual(cover)
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))

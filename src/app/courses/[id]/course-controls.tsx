@@ -74,8 +74,8 @@ export function CourseControls({ id, title, shareId: first }: { id: string; titl
     <section className="controls" aria-label="코스 관리">
       {shareId ? (
         <>
-          {/* 서버는 앱 주소를 모르므로 브라우저에서 채운다. */}
-          <label>공유 주소<input ref={address} readOnly suppressHydrationWarning value={`${typeof window === 'undefined' ? '' : window.location.origin}/s/${shareId}`} onFocus={(event) => event.target.select()} /></label>
+          {/* 서버는 앱 주소를 모르므로 브라우저에서 채운다. 사파리는 select()를 부르면 초점이 간 칸으로 화면을 옮기지 않는다. */}
+          <label>공유 주소<input ref={address} readOnly suppressHydrationWarning value={`${typeof window === 'undefined' ? '' : window.location.origin}/s/${shareId}`} onFocus={({ target }) => { target.select(); target.scrollIntoView({ block: 'nearest' }) }} /></label>
           <p>
             {canSend && <button type="button" onClick={sendLink}>보내기</button>}
             <button type="button" onClick={copy}>복사</button>

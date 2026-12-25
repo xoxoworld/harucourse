@@ -149,6 +149,20 @@ test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page
   await expect(items(page)).toContainText('영업시간 미확인')
 })
 
+test('Tab으로 옮겨 다녀도 초점이 아래 메뉴에 가리지 않는다', async ({ page }) => {
+  await owner(page)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.goto('/popups/new')
+  await page.waitForLoadState('networkidle')
+  await page.getByLabel('이름').focus()
+  const submit = page.getByRole('button', { name: '등록', exact: true })
+  for (let i = 0; i < 40 && !(await submit.evaluate((el) => el === document.activeElement)); i += 1) {
+    await page.keyboard.press('Tab')
+    await expect.poll(() => page.evaluate(() => document.activeElement!.getBoundingClientRect().bottom - document.querySelector('.menu')!.getBoundingClientRect().top)).toBeLessThanOrEqual(0)
+  }
+  await expect(submit).toBeFocused()
+})
+
 test('고치고, 두 번 눌러 삭제한다. 끝난 것도 목록에 남고 남의 것은 없는 것으로 보인다', async ({ page }) => {
   const { ids: [theirs] } = await owner(page, {})
   const { ids: [id] } = await owner(page, {}, { title: '옛 팝업', firstDay: '2020-01-01', lastDay: '2020-01-02' })

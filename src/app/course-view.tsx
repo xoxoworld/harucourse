@@ -26,7 +26,7 @@ const DROPPED: Partial<Record<Problem['reason'], string>> = {
   'bad-stay': '머무는 시간이 맞지 않아 뺀 곳',
 }
 
-/** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin이 정한다. */
+/** focus()만으로는 붙어 있는 지도나 알림 뒤에 가려질 수 있다. 여백은 CSS의 scroll-margin과 scroll-padding이 정한다. */
 function focusOn(button: HTMLButtonElement) {
   button.focus({ preventScroll: true })
   button.scrollIntoView({ block: 'nearest' })
