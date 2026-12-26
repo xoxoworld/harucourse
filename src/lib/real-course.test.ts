@@ -22,16 +22,27 @@ test('늦지 않으면 시각은 그대로 두고 이동 시간만 바꾼다', (
   expect(routeNote(shown).basis).toContain('“약”이 붙은')
 })
 
-test('늦으면 뒤의 시각까지 다시 맞추고, 문을 닫으면 늦는 분을 알린다', () => {
+test('늦으면 뒤의 시각까지 다시 맞춘다', () => {
   const stops = course(place('a', 0), place('b', 600), place('c', 1200))
   const late = withRoutes(stops, day, { [legKey(stops[0], stops[1])]: route(16) })
   expect(late.moved).toBe(true)
   expect(late.stops.map(({ start }) => start)).toEqual([660, 740, 815])
   expect(late.stops[1].travel).toMatchObject({ minutes: 16, exact: true })
+})
 
-  const tight = course(place('a', 0), place('b', 600))
-  const shown = withRoutes(tight, { ...day, end: 795 }, { [legKey(tight[0], tight[1])]: route(26) })
-  expect(shown).toMatchObject({ moved: false, stops: [{ start: 660 }, { start: 735, late: 11 }] })
+test('시각을 미룰 수 없으면 앞 장소에서 일찍 나온다', () => {
+  const stops = course(place('a', 0), place('b', 600), place('c', 1200))
+  const shown = withRoutes(stops, { ...day, end: 870 }, { [legKey(stops[0], stops[1])]: route(16) })
+  expect(shown.stops.map(({ start, end }) => [start, end])).toEqual([[660, 715], [735, 795], [810, 870]])
+  expect(shown.stops.some(({ late }) => late)).toBe(false)
+  expect(routeNote(shown).change).toContain('시각을 다시 맞췄습니다')
+})
+
+test('30분도 머물 수 없게 되면 줄이지 않고 늦는 분을 알린다', () => {
+  const stops = course(place('a', 0), place('b', 600), place('c', 1200))
+  // 첫 구간은 31분, 다음 구간은 1분 늦는다
+  const shown = withRoutes(stops, { ...day, end: 870 }, { [legKey(stops[0], stops[1])]: route(46), [legKey(stops[1], stops[2])]: route(16) })
+  expect(shown.stops.map(({ start, end, late }) => [start, end, late])).toEqual([[660, 720, undefined], [735, 790, 31], [810, 870, undefined]])
   expect(routeNote(shown).change).toContain('2번까지 가는 길이 빠듯합니다')
 })
 
