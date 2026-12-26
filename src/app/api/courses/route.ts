@@ -2,7 +2,7 @@ import { parseCourseRequest } from '../../../lib/parse-course-request'
 import { getUser } from '../../../server/auth'
 import { aiOptions, makeCourse, makeCourseWith } from '../../../server/make-course'
 
-// 가장 길면 첫 모델 12초, 다음 모델 25초씩 두 번이다. 바쁘다는 답을 받고 다시 묻는 시간도 더한다.
+// 가장 길면 첫 모델 7초, 다음 모델 25초씩 두 번이다. 바쁘다는 답을 받고 다시 묻는 시간도 더한다.
 export const maxDuration = 90
 
 export async function POST(request: Request) {

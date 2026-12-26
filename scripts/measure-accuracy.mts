@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { AREAS } from '../src/lib/areas'
 import type { CourseRequest, Taste } from '../src/lib/course-request'
 import { db } from '../src/server/db'
-import { makeCourse } from '../src/server/make-course'
+import { FIRST_TIMEOUT_MS, makeCourse } from '../src/server/make-course'
 import { model } from './ask-model'
 import { summarize, type Ask, type Entry } from './score'
 
@@ -75,7 +75,7 @@ if (limit > 0) {
   mkdirSync('measurements', { recursive: true })
   // 반쯤 쓰인 줄 뒤에 이어 쓰지 않게 읽은 것만 남긴다.
   writeFileSync(FILE, entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''))
-  const helium = model('gemini-helium', 12_500, 12_000)
+  const helium = model('gemini-helium', 12_500, FIRST_TIMEOUT_MS)
   const flash = model('gemini-3.5-flash-lite', 4_500)
   await Promise.all([measure('flash', helium, flash), measure('live', helium, flash)])
   await db.$disconnect()

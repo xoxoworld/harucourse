@@ -16,8 +16,8 @@ type Options = { ask: AskAi | null; backup?: AskAi; ip: string; now: Date; salt:
 const PER_PERSON = 5
 const SAMPLE_STAY = 60
 
-/** 첫 모델은 답할 때 4~7초 걸렸다. 그보다 훨씬 늦으면 다음 모델에 묻는다. */
-const FIRST_TIMEOUT_MS = 12_000
+/** 잰 기록에서 첫 모델이 답한 22번 중 14번이 7초 안에 왔다. 늦으면 다음 모델(보통 2초)에 묻는다. */
+export const FIRST_TIMEOUT_MS = 7_000
 const TOO_FEW = '조건에 맞는 곳이 적어'
 
 class DailyLimitError extends Error {}
