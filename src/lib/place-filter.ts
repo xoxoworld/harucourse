@@ -1,6 +1,6 @@
 import { straightKm, type Point } from './travel'
 
-const NOT_FOR_A_DAY_OUT = /약국|의원|병원|치과|안과|안경|오렌즈|렌즈(?:미|베리|타운)|^(?:CU|GS25|세븐일레븐|이마트24|미니스톱)(?:\s|$)/
+const NOT_FOR_A_DAY_OUT = /약국|의원|병원|치과|안과|안경|옵티컬|오렌즈|윙크렌즈|렌즈(?:미|베리|타운)|^(?:CU|GS25|세븐일레븐|이마트24|미니스톱)(?:\s|$)/
 
 /** 쇼핑 분류에 섞인 약국, 의원, 편의점, 안경점을 거른다. */
 export function isCoursePlace(typeId: number, title: string) {

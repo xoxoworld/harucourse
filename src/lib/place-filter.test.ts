@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import { dedupe, isCoursePlace } from './place-filter'
 
-test.each(['홍익약국', '아이리스피부과의원 성수', 'CU 홍대동교로점', 'GS25 을지로3가점', '세븐일레븐 동교다온점', '오렌즈 종로점', '으뜸50안경 종로점'])(
+test.each(['홍익약국', '아이리스피부과의원 성수', 'CU 홍대동교로점', 'GS25 을지로3가점', '세븐일레븐 동교다온점', '오렌즈 종로점', '으뜸50안경 종로점', '윙크렌즈스토어 건대입구역점', '룩옵티컬 강남역점'])(
   '쇼핑에서 뺀다: %s', (title) => expect(isCoursePlace(38, title)).toBe(false))
 
-test.each(['종로귀금속거리', '올리브영N 성수', '아더 성수 스페이스'])(
+test.each(['종로귀금속거리', '올리브영N 성수', '아더 성수 스페이스', '카카오프렌즈 타임스퀘어점'])(
   '쇼핑에 남긴다: %s', (title) => expect(isCoursePlace(38, title)).toBe(true))
 
 test('쇼핑이 아니면 거르지 않는다', () => {
