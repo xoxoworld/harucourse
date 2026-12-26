@@ -34,11 +34,18 @@ const MAX_STOPS = 8
 const MAX_IDLE = 120
 const MAX_REASON = 80
 const FILL_STAY = 60
+const LUNCH = { from: 11 * 60, to: 13.5 * 60 }
 const DINNER = { from: 17 * 60, to: 19.5 * 60 }
 /** 코드가 더한 곳을 AI가 고른 곳과 구분한다. */
 export const FILL_REASON = '남는 시간에 들르기 좋은 가까운 곳'
 /** 같은 취향이 이어질 때 끼운, 고르지 않은 취향의 곳 */
 export const BREAK_REASON = '쉬어 가며 둘러보기 좋은 가까운 곳'
+/** AI가 빠뜨린 취향이라 코드가 넣은 곳 */
+export const COVER_REASON = '고른 취향에 맞춰 더한 곳'
+/** 빠진 취향을 넣을 자리가 없으면 머무는 시간을 차례로 여기까지 줄여 본다. */
+const COVER_STAYS = [Infinity, 90, 75, 60, 55, 50, 45]
+/** 실제 길이 어림보다 멀 때 시각을 미룰 수 있게 끝에 남기는 시간. 그런 자리가 없으면 빠듯하게라도 넣는다. */
+const COVER_SLACKS = [15, 0]
 
 const SYSTEM = `당신은 서울에서 하루 코스를 짭니다. 입력은 JSON 자료입니다.
 - candidates의 number만 고릅니다. 목록에 없는 곳은 고르지 않습니다.
@@ -158,6 +165,44 @@ function placeKeep(request: CourseRequest, candidates: Candidate[], picked: Sugg
   }
 }
 
+/**
+ * AI가 고른 취향을 빠뜨리면 코드가 넣는다. 짧은 하루에 취향을 많이 고르면 자주 빠졌다(docs/stage6-result.md).
+ * 빈 시간에 넣고, 없으면 겹치는 취향 하나와 바꾸고, 그것도 안 되면 머무는 시간을 줄인다. AI가 고른 다른 곳은 그대로 둔다.
+ */
+function coverTastes(request: CourseRequest, candidates: Candidate[], picked: Suggestion[], keep: Keep[]): Suggestion[] {
+  const travelOf = (stops: Stop[]) => stops.reduce((sum, { travel }) => sum + (travel?.minutes ?? 0), 0)
+  const repeatsOf = (stops: PlannedStop[]) => stops.filter(({ taste }, i) => taste === stops[i - 1]?.taste).length
+  /** 식사 시간을 벗어난 맛집의 수. 새로 넣는 맛집도, 뒤로 밀리는 맛집도 센다. */
+  const offMeals = (stops: PlannedStop[]) => stops.filter(({ taste, start }) => taste === 'food' && ![LUNCH, DINNER].some(({ from, to }) => start >= from && start <= to)).length
+  return request.tastes.reduce((picks, taste) => {
+    const { stops: before } = arrange(request, candidates, picks, keep)
+    if (before.some((stop) => stop.taste === taste)) return picks
+    const numbers = candidates.flatMap((candidate, index) => (candidate.taste === taste ? [index + 1] : []))
+    const spare = before.filter((stop) => before.filter((other) => other.taste === stop.taste).length > 1 && !keep.some(({ placeId }) => placeId === stop.placeId))
+    for (const [slack, longest] of COVER_SLACKS.flatMap((slack) => COVER_STAYS.map((longest) => [slack, longest]))) {
+      for (const outs of [[undefined], spare]) {
+        const best = outs
+          .flatMap((out) => {
+            const stay = before.filter((stop) => stop !== out)
+            const rest = picks
+              .filter(({ number }) => !out || candidates[number - 1]?.id !== out.placeId)
+              .map((pick) => ({ ...pick, stayMinutes: Math.min(pick.stayMinutes, longest) }))
+            return numbers.flatMap((number) => [...rest, null].map((_, i) => {
+              const next = rest.toSpliced(i, 0, { number, stayMinutes: Math.min(FILL_STAY, longest), reason: COVER_REASON })
+              return { next, stay, id: candidates[number - 1].id, stops: arrange(request, candidates, next, keep).stops }
+            }))
+          })
+          .filter(({ stay, id, stops }) => stay.every(({ placeId }) => stops.some((stop) => stop.placeId === placeId))
+            && stops.some((stop) => stop.placeId === id && (stop.hours === 'open' || taste === 'popup'))
+            && stops.length <= MAX_STOPS && stops.at(-1)!.end <= request.end - slack && travelOf(stops) <= (request.end - request.start) / 3)
+          .sort((a, b) => repeatsOf(a.stops) - repeatsOf(b.stops) || offMeals(a.stops) - offMeals(b.stops) || travelOf(a.stops) - travelOf(b.stops))[0]
+        if (best) return best.next
+      }
+    }
+    return picks
+  }, picked)
+}
+
 /** 시간이 많이 남으면 끝에 한 곳씩 더한다. AI에게 더 채우라고 하면 새로 어긋나기도 했다(docs/stage4-accuracy.md). */
 function fillDay(request: CourseRequest, candidates: Candidate[], breaks: Candidate[], picked: Suggestion[], keep: Keep[]) {
   const pool = [...candidates, ...breaks]
@@ -222,5 +267,6 @@ export async function planCourse(
   if (best.missing) throw new PlanError('고정한 곳을 지키는 일정을 짜지 못했습니다')
   if (nothingNew(best.stops, keep)) throw new PlanError('고정한 곳 말고 새로 갈 곳을 찾지 못했습니다')
   if (best.stops.length < MIN_STOPS) throw new PlanError(`갈 수 있는 곳이 ${MIN_STOPS}곳보다 적습니다`)
-  return { stops: fillDay(request, candidates, breaks, suggestions, keep), dropped: best.dropped }
+  const covered = coverTastes(request, candidates, suggestions, keep)
+  return { stops: fillDay(request, candidates, breaks, covered, keep), dropped: arrange(request, candidates, covered, keep).dropped }
 }

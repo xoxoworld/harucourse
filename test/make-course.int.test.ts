@@ -47,8 +47,14 @@ test('AI가 짠 코스를 돌려준다', async () => {
   expect(course.stops).toHaveLength(2)
 })
 
-test('고른 취향이 하나도 안 들어가면 무엇이 빠졌는지 말한다', async () => {
-  const course = await make(async () => [{ number: 1, stayMinutes: 60, reason: '' }, { number: 2, stayMinutes: 60, reason: '' }])
+test('AI가 고른 취향을 빠뜨리면 채우고, 넣을 곳이 없으면 무엇이 빠졌는지 말한다', async () => {
+  const foods: AskAi = async () => [{ number: 1, stayMinutes: 60, reason: '' }, { number: 2, stayMinutes: 60, reason: '' }]
+  const covered = await make(foods)
+  expect(covered.stops.map(({ taste }) => taste).toSorted()).toEqual(['cafe', 'food'])
+  expect(covered.notice).toBeNull()
+  // 카페가 여는 시간을 모르면 넣지 않는다
+  await db.place.updateMany({ where: { categoryCode: 'FD050100' }, data: { hoursText: null } })
+  const course = await make(foods)
   expect(course.stops.map(({ taste }) => taste)).toEqual(['food', 'food'])
   expect(course.notice).toBe('이번 코스에 넣지 못한 취향이 있습니다: 카페. 시간을 늘리거나 다시 짜 보세요.')
 })

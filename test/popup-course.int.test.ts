@@ -150,6 +150,9 @@ test('팝업을 골랐는데 못 넣었으면 까닭을 말한다', async () => 
   expect((await make()).notice).toBeNull()
   const skip: AskAi = async ({ input }) =>
     (JSON.parse(input).candidates as { number: number; taste: string }[]).filter(({ taste }) => taste !== '팝업').map(({ number }) => ({ number, stayMinutes: 180, reason: '' }))
+  expect((await make({}, skip)).notice).toBeNull()
+  // 여는 동안이 30분뿐이라 코드도 넣지 못한다
+  await db.popup.updateMany({ data: { opens: 1110 } })
   expect((await make({}, skip)).notice).toBe('이번에는 내 팝업을 넣지 못했습니다. 조건을 바꾸거나 다시 짜 보세요.')
   expect((await make({ tastes: ['food'] })).notice).toBeNull()
 })
