@@ -24,7 +24,8 @@ afterAll(() => db.$disconnect())
 
 const now = new Date('2027-01-03T18:00:00Z')
 const request: CourseRequest = { areaId: 'seongsu', date: '2027-01-04', start: 720, end: 900, tastes: ['food', 'cafe'], note: '' }
-const good: AskAi = async () => [{ number: 1, stayMinutes: 60, reason: '좋아요' }, { number: 2, stayMinutes: 60, reason: '좋아요' }]
+// 후보는 취향 순서다. 월요일에는 맛집이 1~3번, 카페가 4~7번이다.
+const good: AskAi = async () => [{ number: 1, stayMinutes: 60, reason: '좋아요' }, { number: 4, stayMinutes: 60, reason: '좋아요' }]
 const make = (ask: AskAi | null, options: { ip?: string; dailyLimit?: number } = {}) =>
   makeCourse(request, { ask, ip: options.ip ?? '1.2.3.4', now, salt: 'salt', dailyLimit: options.dailyLimit ?? 50 })
 
@@ -44,6 +45,12 @@ test('AI가 짠 코스를 돌려준다', async () => {
   const course = await make(good)
   expect(course).toMatchObject({ source: 'ai', notice: null, dropped: [] })
   expect(course.stops).toHaveLength(2)
+})
+
+test('고른 취향이 하나도 안 들어가면 무엇이 빠졌는지 말한다', async () => {
+  const course = await make(async () => [{ number: 1, stayMinutes: 60, reason: '' }, { number: 2, stayMinutes: 60, reason: '' }])
+  expect(course.stops.map(({ taste }) => taste)).toEqual(['food', 'food'])
+  expect(course.notice).toBe('이번 코스에 넣지 못한 취향이 있습니다: 카페. 시간을 늘리거나 다시 짜 보세요.')
 })
 
 test('한 사람은 하루 5번까지, 그 뒤에는 예시 코스', async () => {
