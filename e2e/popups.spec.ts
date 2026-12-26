@@ -127,6 +127,21 @@ test('화면이 준비되기 전에 등록을 눌러도 쓴 것이 남는다', a
   expect(new URL(page.url()).search).toBe('')
 })
 
+test('위치를 고르는 지도가 안 뜨면 다시 불러와 누를 수 있다', async ({ page }) => {
+  await owner(page)
+  await page.unrouteAll()
+  await page.route('**/dapi.kakao.com/**', (route) => route.abort())
+  await page.goto('/popups/new')
+  const again = page.getByRole('button', { name: '지도 다시 불러오기' })
+  await expect(again).toBeVisible()
+  await page.unrouteAll()
+  await fakeMap(page)
+  await again.press('Enter')
+  await expect(map(page)).toBeFocused()
+  await clickMap(page, 37.5446 + 200 / 111_195, 127.0557)
+  await expect(where(page)).toHaveText('성수역에서 북쪽으로 약 200m')
+})
+
 test('지도가 없어도 키보드만으로 위치를 정한다', async ({ page }) => {
   await owner(page)
   await page.unrouteAll()
