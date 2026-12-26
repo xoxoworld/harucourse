@@ -9,7 +9,7 @@ import type { CourseRequest, Taste } from '../src/lib/course-request'
 import { mustProblem } from '../src/lib/must'
 import { findPlaces, listPlaces } from '../src/server/candidates'
 import { db } from '../src/server/db'
-import { makeCourseWith } from '../src/server/make-course'
+import { FIRST_TIMEOUT_MS, makeCourseWith } from '../src/server/make-course'
 import { model } from './ask-model'
 import { checkStops, type Ask } from './score'
 
@@ -39,7 +39,7 @@ async function pickMust(request: CourseRequest, count: number, index: number) {
 
 mkdirSync('measurements', { recursive: true })
 const entries = existsSync(FILE) ? readFileSync(FILE, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Entry) : []
-const helium = model('gemini-helium', 12_500, 12_000)
+const helium = model('gemini-helium', 12_500, FIRST_TIMEOUT_MS)
 const flash = model('gemini-3.5-flash-lite', 4_500)
 
 for (let index = FIRST; index < FIRST + COUNT; index++) {
