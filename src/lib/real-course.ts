@@ -10,6 +10,9 @@ export type Routes = Record<string, Route | null>
 /** late: 다음 시각보다 늦는 분. 다시 맞추지 못했을 때만 있다. */
 export type ShownStop = PlannedStop & { late?: number }
 
+/** 일찍 나오더라도 앞 장소에 머무는 가장 짧은 시간 */
+const MIN_LEFT = 30
+
 /** 실제 길로 이동 시간을 바꾸고, 늦는 곳이 있을 때만 시각을 다시 맞춘다. */
 export function withRoutes(stops: PlannedStop[], { date, end }: { date: string; end: number }, routes: Routes): { stops: ShownStop[]; moved: boolean } {
   const real = (from: Point, to: Point): Travel | null => {
@@ -28,7 +31,16 @@ export function withRoutes(stops: PlannedStop[], { date, end }: { date: string; 
     const guess = travelBetween(from, to)
     return { ...guess, minutes: Math.max(guess.minutes, real(from, to)?.minutes ?? 0) }
   })
-  return again.ok ? { stops: again.stops.map((stop, i) => ({ ...stop, travel: shown[i].travel })), moved: true } : { stops: shown, moved: false }
+  if (again.ok) return { stops: again.stops.map((stop, i) => ({ ...stop, travel: shown[i].travel })), moved: true }
+  // 닫는 시각이나 끝나는 시각에 걸려 미룰 수 없으면 앞 장소에서 일찍 나온다.
+  const cuts = shown.map(({ start, end }, i) => {
+    const cut = Math.ceil((shown[i + 1]?.late ?? 0) / 5) * 5
+    return end - cut - start >= MIN_LEFT ? cut : 0
+  })
+  return {
+    stops: shown.map(({ late, ...stop }, i) => ({ ...stop, end: stop.end - cuts[i], ...(late && !cuts[i - 1] && { late }) })),
+    moved: cuts.some(Boolean),
+  }
 }
 
 /** basis는 늘 보이는 설명, change는 화면 낭독기에도 알릴 일이다. */
@@ -38,6 +50,6 @@ export function routeNote({ stops, moved }: { stops: ShownStop[]; moved: boolean
   if (!legs.some(({ exact }) => exact)) return { basis: legs.length ? '이동 시간은 거리로 어림한 값입니다.' : '', change: '' }
   return {
     basis: `이동 시간은 카카오맵에서 찾은 길 기준입니다.${legs.some(({ exact }) => !exact) ? ' “약”이 붙은 곳은 어림한 값입니다.' : ''}`,
-    change: moved ? '길이 어림보다 멀어 시각을 다시 맞췄습니다.' : late.length ? `${late.join(', ')}까지 가는 길이 빠듯합니다. 앞 장소에서 조금 일찍 나오세요.` : '',
+    change: late.length ? `${late.join(', ')}까지 가는 길이 빠듯합니다. 앞 장소에서 조금 일찍 나오세요.` : moved ? '길이 어림보다 멀어 시각을 다시 맞췄습니다.' : '',
   }
 }
