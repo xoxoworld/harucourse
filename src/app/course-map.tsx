@@ -5,6 +5,7 @@ import { groupPins, pinName, pinText } from '../lib/group-pins'
 import { legKey, type Routes } from '../lib/real-course'
 import type { PlannedStop } from '../server/plan-course'
 import { loadSdk, type KakaoMap, type Overlay } from './kakao-sdk'
+import { MapFailed } from './map-failed'
 
 const LINE_COLOR = '#c4005a'
 /** .node의 지름. 글자를 키우면 핀도 커진다. */
@@ -13,6 +14,7 @@ const PIN_REM = 2.5
 type Props = { stops: PlannedStop[]; routes: Routes; selected: number | null; onSelect: (index: number) => void }
 
 export function CourseMap({ stops, routes, selected, onSelect }: Props) {
+  const section = useRef<HTMLElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const drawn = useRef<{ map: KakaoMap; draw: (routes: Routes) => void; show: (selected: number | null) => void; mark: (selected: number | null) => void } | null>(null)
   const latest = useRef({ selected, routes, onSelect })
@@ -85,7 +87,7 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
       drawn.current = null
       el.replaceChildren()
     }
-  }, [stops])
+  }, [stops, failed])
 
   useEffect(() => {
     if (!drawn.current) return
@@ -95,9 +97,9 @@ export function CourseMap({ stops, routes, selected, onSelect }: Props) {
 
   useEffect(() => drawn.current?.draw(routes), [routes])
 
-  if (failed) return <p className="notice" role="status">지도를 불러오지 못했습니다. 위치는 자세한 일정의 카카오맵 링크로 볼 수 있습니다.</p>
+  if (failed) return <MapFailed map={section} onLoad={() => setFailed(false)}>지도를 불러오지 못했습니다. 위치는 자세한 일정의 카카오맵 링크로 볼 수 있습니다.</MapFailed>
   return (
-    <section aria-label="지도" className="map">
+    <section ref={section} tabIndex={-1} aria-label="지도" className="map">
       {!ready && <p className="map-wait">지도를 불러오고 있습니다.</p>}
       <div ref={box} />
       {/* 묶인 핀은 이름이 그대로라, 눌러서 고른 장소를 따로 알린다. */}

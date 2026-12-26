@@ -20,7 +20,7 @@ export type KakaoMaps = {
   CustomOverlay: new (options: { map?: KakaoMap; position: LatLng; content: HTMLElement; clickable?: boolean; yAnchor?: number }) => Overlay
 }
 declare global {
-  interface Window { kakao?: { maps: KakaoMaps } }
+  interface Window { kakao?: { maps: KakaoMaps }; daum?: object }
 }
 
 const TIMEOUT_MS = 10_000
@@ -30,6 +30,9 @@ export function loadSdk() {
   sdk ??= new Promise<KakaoMaps>((resolve, reject) => {
     const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY
     if (!key) throw new Error('카카오 지도 키가 없습니다')
+    // 나머지 파일을 받다 멈춘 SDK가 남아 있으면 다시 넣어도 이어 받지 않는다. SDK는 두 이름으로 자기를 찾는다.
+    delete window.kakao
+    delete window.daum
     const script = document.createElement('script')
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${key}&autoload=false`
     script.onload = () => window.kakao!.maps.load(() => resolve(window.kakao!.maps))

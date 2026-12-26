@@ -376,6 +376,30 @@ test('지도가 안 떠도 일정은 보이고 순서를 바꿀 수 있다', asy
   }
 })
 
+test('지도가 안 뜨면 새로 고치지 않고 다시 불러온다', async ({ page }) => {
+  await page.clock.install()
+  // 실제 SDK처럼, 나머지 파일을 받다 멈춘 것이 남아 있으면 다시 넣어도 아무 일도 하지 않는다.
+  let body = 'window.kakao = window.daum = { maps: { load() {} } }'
+  await page.route('**://dapi.kakao.com/**', (route) => (body ? route.fulfill({ contentType: 'text/javascript', body }) : route.abort()))
+  await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
+  await page.goto('/')
+  await makeButton(page).click()
+  await expect(page.getByText('지도를 불러오고 있습니다.')).toBeVisible()
+  await page.clock.runFor(10_000)
+  const again = page.getByRole('button', { name: '지도 다시 불러오기' })
+  body = ''
+  await again.press('Enter')
+  await expect(page.getByText('지도를 불러오지 못했습니다')).toBeVisible()
+  await expect(again).toHaveAttribute('aria-disabled', 'false')
+  await expect(again).toBeFocused()
+  body = `if (!window.kakao && !window.daum) { ${FAKE_SDK} }`
+  await again.press('Enter')
+  const map = page.getByRole('region', { name: '지도' })
+  await expect(map.locator('.node')).toHaveCount(3)
+  await expect(map).toBeFocused()
+  await expect(again).toHaveCount(0)
+})
+
 test('키보드만으로 만들 수 있다', async ({ page }) => {
   await blockMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
