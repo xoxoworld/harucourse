@@ -380,7 +380,7 @@ test('키보드만으로 만들 수 있다', async ({ page }) => {
   await blockMap(page)
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
-  await page.getByRole('radio', { name: '동부' }).focus()
+  await page.getByRole('radio', { name: '서남' }).focus()
   await page.keyboard.press('ArrowRight') // 마지막 권역에서 처음으로 돌아온다
   await expect(page.getByRole('radio', { name: '도심' })).toBeChecked()
   await expect(page.getByRole('radio', { name: '종로' })).toBeChecked()
@@ -404,12 +404,14 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   await areas.getByRole('radio', { name: '상봉' }).check()
   await expect(page.locator('form').getByRole('status').filter({ hasText: '대중교통으로' })).toBeVisible()
 
-  for (const [region, first] of [['서북', '홍대'], ['동북', '성북']]) {
+  for (const [region, first, count] of [['서북', '홍대', 4], ['동북', '성북', 4], ['강남', '강남', 8], ['서남', '여의도', 8]] as const) {
     await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: region }).check()
-    await expect(areas.getByRole('radio')).toHaveCount(4)
+    await expect(areas.getByRole('radio')).toHaveCount(count)
     await expect(areas.getByRole('radio', { name: first })).toBeChecked()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   }
+  await areas.getByRole('radio', { name: '가산' }).check()
+  await expect(page.getByText('카페가 적은 동네입니다')).toBeVisible()
   await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '도심' }).check()
   await expect(areas.getByRole('radio')).toHaveCount(7)
   await expect(areas.getByRole('radio', { name: '성수' })).toHaveCount(0)
@@ -420,10 +422,10 @@ test('권역을 바꾸면 그 권역의 동네가 나오고, 바로 만들어도
   expect(sent).toMatchObject({ areaId: 'jongno' })
 
   await page.getByRole('button', { name: '조건 바꾸기' }).click()
-  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '동북' }).check()
+  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '서남' }).check()
   await makeButton(page).click()
-  await expect(page.getByRole('heading', { name: '성북 하루코스' })).toBeFocused()
-  expect(sent).toMatchObject({ areaId: 'seongbuk' })
+  await expect(page.getByRole('heading', { name: '여의도 하루코스' })).toBeFocused()
+  expect(sent).toMatchObject({ areaId: 'yeouido' })
 })
 
 test('서버가 거절한 이유와 연결 실패를 알려 주고, 다시 만들 수 있다', async ({ page }) => {
@@ -450,7 +452,8 @@ test('브라우저 글자를 두 배로 키워도 잘리지 않고, 지도는 �
   await page.route('**/api/courses', (route) => route.fulfill({ json: course }))
   await page.goto('/')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px')
-  await page.getByRole('radio', { name: '도심' }).check()
+  await page.getByRole('group', { name: '권역' }).getByRole('radio', { name: '강남' }).check()
+  await page.getByRole('radio', { name: '압구정로데오' }).check()
   const names = await page.locator('.station span').evaluateAll((all) => all.map((el) => {
     const { left, right, top, height } = el.getBoundingClientRect()
     return { left, right, top, lines: Math.round(height / parseFloat(getComputedStyle(el).lineHeight)) }
@@ -465,6 +468,7 @@ test('브라우저 글자를 두 배로 키워도 잘리지 않고, 지도는 �
   await makeButton(page).click()
   await expect(page.getByRole('region', { name: '지도' })).toHaveCSS('position', 'sticky')
   expect(await fits()).toBe(true)
+  expect((await page.locator('.made p').boundingBox())!.width).toBeGreaterThan(250) // 긴 동네 이름이 날짜를 밀어내지 않는다
   await browser.close()
 })
 

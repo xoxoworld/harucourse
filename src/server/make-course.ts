@@ -1,5 +1,5 @@
 import { AREAS } from '../lib/areas'
-import { TIME_STEP, type CourseRequest } from '../lib/course-request'
+import { TASTE_NAMES, TIME_STEP, type CourseRequest } from '../lib/course-request'
 import { mustProblem } from '../lib/must'
 import { SAMPLE_PLACE_IDS } from '../lib/sample-places'
 import type { KeptPlace } from '../lib/edit-request'
@@ -120,11 +120,16 @@ async function planNew(request: CourseRequest, options: Options, must: Candidate
     return { candidates: [...must, ...candidates], breaks }
   }, mustIds.map((placeId) => ({ placeId })))
   if (!('course' in result)) return result
-  const missed = request.tastes.includes('popup') && !result.course.stops.some(({ taste }) => taste === 'popup')
+  const missed = request.tastes.filter((taste) => !result.course.stops.some((stop) => stop.taste === taste))
+  const others = missed.filter((taste) => taste !== 'popup').map((taste) => TASTE_NAMES[taste])
   const why = hadPopup
     ? '이번에는 내 팝업을 넣지 못했습니다. 조건을 바꾸거나 다시 짜 보세요.'
     : '그날 이 동네에서 갈 수 있는 내 팝업이 없어 다른 곳으로 짰습니다.'
-  return { course: { source: 'ai', notice: missed ? why : null, ...result.course } }
+  const notice = [
+    missed.includes('popup') && why,
+    others.length > 0 && `이번 코스에 넣지 못한 취향이 있습니다: ${others.join(', ')}. 시간을 늘리거나 다시 짜 보세요.`,
+  ].filter(Boolean).join(' ') || null
+  return { course: { source: 'ai', notice, ...result.course } }
 }
 
 export async function makeCourse(request: CourseRequest, options: Options): Promise<CourseResult> {

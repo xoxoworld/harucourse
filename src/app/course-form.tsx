@@ -126,7 +126,7 @@ export function CourseForm({ initial, headingRef, first, last, pending, stopped,
 
         <AreaPicker area={area} onChange={changeArea} />
         <p className="hint" role="status">
-          {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.`}
+          {area.radiusKm > WALKABLE_KM && `역에서 ${area.radiusKm}km까지 찾습니다. 대중교통으로 이동하는 곳이 있을 수 있습니다.${area.id === 'gasan' ? ' 카페가 적은 동네입니다.' : ''}`}
         </p>
 
         <fieldset className="when">

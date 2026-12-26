@@ -1,7 +1,7 @@
 import { straightKm, type Point } from './travel'
 
 /** 화면에 나오는 순서 */
-export const REGIONS = ['도심', '서북', '동북', '동부'] as const
+export const REGIONS = ['도심', '서북', '동북', '동부', '강남', '서남'] as const
 
 type AreaInfo = Point & { id: string; name: string; station: string; region: (typeof REGIONS)[number]; radiusKm: number }
 
@@ -29,6 +29,22 @@ export const AREAS = [
   { id: 'hyehwa', name: '혜화', station: '혜화역', region: '도심', radiusKm: 1, lat: 37.5821, lng: 127.002 },
   { id: 'itaewon', name: '이태원', station: '이태원역', region: '도심', radiusKm: 1, lat: 37.5345, lng: 126.9944 },
   { id: 'samgakji', name: '삼각지', station: '삼각지역', region: '도심', radiusKm: 1, lat: 37.5355, lng: 126.9739 },
+  { id: 'gangnam', name: '강남', station: '강남역', region: '강남', radiusKm: 1, lat: 37.4975, lng: 127.028 },
+  { id: 'sinsa', name: '신사', station: '신사역', region: '강남', radiusKm: 1.5, lat: 37.516, lng: 127.0196 },
+  { id: 'apgujeong', name: '압구정로데오', station: '압구정로데오역', region: '강남', radiusKm: 1, lat: 37.5278, lng: 127.0407 },
+  { id: 'samseong', name: '삼성', station: '삼성역', region: '강남', radiusKm: 2, lat: 37.5088, lng: 127.0631 },
+  { id: 'yangjae', name: '양재', station: '양재역', region: '강남', radiusKm: 1.5, lat: 37.4843, lng: 127.0345 },
+  { id: 'jamsil', name: '잠실', station: '잠실역', region: '강남', radiusKm: 1, lat: 37.5132, lng: 127.1001 },
+  { id: 'seokchon', name: '석촌', station: '석촌역', region: '강남', radiusKm: 1, lat: 37.5053, lng: 127.1071 },
+  { id: 'gangdong', name: '강동', station: '강동역', region: '강남', radiusKm: 2.5, lat: 37.5358, lng: 127.1326 },
+  { id: 'yeouido', name: '여의도', station: '여의도역', region: '서남', radiusKm: 2.5, lat: 37.5217, lng: 126.9243 },
+  { id: 'mullae', name: '문래', station: '문래역', region: '서남', radiusKm: 1.5, lat: 37.5184, lng: 126.8949 },
+  { id: 'guro', name: '구로', station: '구로역', region: '서남', radiusKm: 2.5, lat: 37.5034, lng: 126.8825 },
+  { id: 'gasan', name: '가산', station: '가산디지털단지역', region: '서남', radiusKm: 3, lat: 37.481, lng: 126.8827 },
+  { id: 'seouldae', name: '서울대입구', station: '서울대입구역', region: '서남', radiusKm: 2, lat: 37.4812, lng: 126.9527 },
+  { id: 'noryangjin', name: '노량진', station: '노량진역', region: '서남', radiusKm: 2, lat: 37.5139, lng: 126.9418 },
+  { id: 'magok', name: '마곡', station: '마곡나루역', region: '서남', radiusKm: 1.5, lat: 37.5662, lng: 126.8278 },
+  { id: 'omokgyo', name: '오목교', station: '오목교역', region: '서남', radiusKm: 2, lat: 37.5246, lng: 126.8751 },
 ] as const satisfies AreaInfo[]
 
 export type Area = (typeof AREAS)[number]
